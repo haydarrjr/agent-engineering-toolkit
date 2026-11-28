@@ -1,33 +1,18 @@
 ---
 name: rethinking
-description: "Use only when the user explicitly requests an OpenAI ReThinking/GPT-6 Astra audit or repair of repository instructions, skills, prompts, or agent configuration."
+description: "Explicitly audit or optimize repository agent instructions, skills, prompts, or harness configuration using evidence and target-host guidance."
 ---
 
 # ReThinking
 
-This is an explicit audit-and-repair workflow for instruction surfaces. It does not replace the engineering skill that owns the requested product change.
+Run only on an explicit request. Own instruction optimization, not unrelated engineering or plugin distribution.
 
-## Start with the current source
+Identify the requested hosts, providers, model/effort settings and instruction surfaces. Read the applicable current primary guidance in [provider profiles](references/provider-profiles.md); do not apply one vendor's API mechanics to another host. If a needed source is unavailable, qualify that claim as UNVERIFIED.
 
-Read the current official OpenAI guidance before claiming conformance:
-<https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra>
+Inventory tracked root and scoped instructions, SKILL.md, linked references, host metadata, manifests, routing, tests and actual context/discovery behavior. Classify material guidance as KEEP, NARROW, RELOCATE, REMOVE or UNVERIFIED. Preserve architecture, unusual commands, evidence requirements and real security/authority boundaries. Remove duplicated or generic scaffolding, not institutional knowledge.
 
-Use the fetched source, not a search snippet or memory. If the source cannot be read, report `UNVERIFIED` and do not claim current conformance.
+For behavior changes establish a baseline, make the smallest candidate change and compare on the same task corpus, model and harness. Use the least expensive relevant evidence tier in [evaluation](references/evaluation.md); do not mistake shorter text, lexical matches or fixture success for improved runtime behavior. Use held-out cases for promotion, not tuning. Missing runtime evidence stays UNVERIFIED. Do not add provider dependencies or a mandatory MARGOS/JEV loop.
 
-## Audit the repository
+For implementation requests finish the authorized changes, affected checks, correction of failures and reconciliation. For audit-only requests do not edit. Installation, publication, destructive operations and paid/live evaluation require separate authorization. Report classifications, changed scope, preserved boundaries, source provenance, measured before/after results and missing evidence.
 
-Discover tracked files instead of assuming a fixed layout. Inspect `AGENTS.md`, `SKILL.md`, linked references, `agents/openai.yaml`, plugin manifests, routing/contribution/distribution docs, validators, and tests that enforce instruction behavior. Classify material guidance as `KEEP`, `NARROW`, `RELOCATE`, `REMOVE`, or `UNVERIFIED`.
-
-Ask whether each instruction needs to be present for every task in its scope. Preserve project-specific architecture, unusual commands, security, secrets, destructive/production boundaries, and facts the model cannot reliably infer. Narrow generic competence advice, blanket reading lists, duplicated rules, legacy compensations, and unnecessary approval pauses. Move specialized detail behind the skill or reference that needs it.
-
-## Repair and report
-
-Update the smallest coherent source set and its tests/provenance. Keep safe local work autonomous. Do not publish, install, merge, or perform an external/destructive mutation without separate authority.
-
-The read-only discovery helper may be used:
-
-```bash
-python skills/rethinking/scripts/audit_repository.py --root <repository>
-```
-
-Read [the audit checklist](references/audit-checklist.md) when a detailed classification record is useful.
+Optional read-only inventory: `python skills/rethinking/scripts/audit_repository.py --root <repository>`. See [audit checklist](references/audit-checklist.md) for detailed evidence.

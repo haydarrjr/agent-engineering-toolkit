@@ -3,7 +3,7 @@
 [![CI](https://github.com/haydarrjr/agent-engineering-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/haydarrjr/agent-engineering-toolkit/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
-**Agent Engineering Toolkit (AET)** is an open-source, skills-first engineering plugin for agent-assisted software development. It combines focused repository engineering, a Python-specific engineering harness, explicit host-native MARGOS orchestration, repository instruction audits based on OpenAI's current ReThinking guidance, and Agent Plugins authoring/validation in one portable package.
+**Agent Engineering Toolkit (AET)** is an open-source, skills-first engineering plugin for agent-assisted software development. It combines focused repository engineering, a Python-specific engineering harness, explicit host-native MARGOS orchestration, provider-neutral, evidence-driven repository instruction audits, and Agent Plugins authoring/validation in one portable package.
 
 AET is intentionally small at activation time: the host sees five narrow skills and loads detailed references, client adapters, or scripts only when the task needs them.
 
@@ -22,7 +22,7 @@ The project is designed for real maintainer work: implementation, debugging, tes
 | `software-craft` | implicit | Cross-language repository engineering when no narrower owner applies |
 | `python-engineering-harness` | implicit | Python implementation, debugging, tests, packaging, and architecture |
 | `margos` | explicit only | Host-native subagent orchestration, compute-tier routing, ownership, and runtime/effect boundaries |
-| `rethinking` | explicit only | Audit and repair repository instruction surfaces against current official OpenAI guidance |
+| `rethinking` | explicit only | Audit and repair repository instruction surfaces against applicable provider and host guidance |
 | `agent-plugins-author` | explicit only | Author, audit, port, validate, package, and reconcile portable Agent Plugins |
 
 Explicit-only skills do not activate merely because a repository contains agent configuration.
@@ -67,7 +67,7 @@ Use $margos to map this repository with a low-cost read-only child, then escalat
 ```
 
 ```text
-Use $rethinking to audit this repository's AGENTS.md and skills against the current OpenAI ReThinking guidance.
+Use $rethinking to audit this repository's AGENTS.md and skills against applicable provider and host guidance.
 ```
 
 ```text
@@ -154,3 +154,7 @@ For the public maintenance roadmap and evidence model, see [docs/MAINTAINER_WORK
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+## Provider-neutral evaluation and Claude Code
+
+AET 1.5 keeps Agent Plugins 1.0 as the portable contract. ReThinking and Agent Plugins Author support distinct OpenAI, Anthropic, Copilot/VS Code and other host profiles. Claude models in Copilot and native Claude Code are separate evaluation cells. See [agent evaluation](docs/AGENT_EVALUATION.md), [upstream policy](docs/AGENT_PLUGIN_UPSTREAM.md) and [portability](docs/PORTABILITY.md). Source CI does not claim live model compatibility.

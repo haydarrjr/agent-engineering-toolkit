@@ -1,6 +1,6 @@
 {
   "schema": "aet.provenance.imports.v1",
-  "generated_for_release": "1.4.0",
+  "generated_for_release": "1.5.0",
   "imports": [
     {
       "source": "haydarrjr/engineering-agent-toolkit",
@@ -62,6 +62,54 @@
       "publisher": "TypeSafe AI",
       "purpose": "Jev/System One typed decision and probability interface reference",
       "url": "https://docs.typesafe.ai/introduction",
+      "vendored": false
+    },
+    {
+      "publisher": "OpenAI",
+      "purpose": "GPT-6.2 API guidance",
+      "url": "https://developers.openai.com/api/docs/guides/latest-model",
+      "vendored": false
+    },
+    {
+      "publisher": "OpenAI",
+      "purpose": "harness-aware plugin evaluation",
+      "url": "https://developers.openai.com/cookbook/examples/partners/harness_aware_plugin_evals/harness_aware_plugin_evals",
+      "vendored": false
+    },
+    {
+      "publisher": "Anthropic",
+      "purpose": "skill authoring guidance",
+      "url": "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices",
+      "vendored": false
+    },
+    {
+      "publisher": "Anthropic",
+      "purpose": "Claude Code native skill controls",
+      "url": "https://code.claude.com/docs/en/skills",
+      "vendored": false
+    },
+    {
+      "publisher": "Anthropic",
+      "purpose": "Claude Code native plugin contract",
+      "url": "https://code.claude.com/docs/en/plugins/manifest-reference",
+      "vendored": false
+    },
+    {
+      "publisher": "Agent Skills",
+      "purpose": "portable skill format",
+      "url": "https://agentskills.io/specification",
+      "vendored": false
+    },
+    {
+      "publisher": "VS Code",
+      "purpose": "host plugin contract",
+      "url": "https://code.visualstudio.com/docs/agents/reference/agent-plugin-reference",
+      "vendored": false
+    },
+    {
+      "publisher": "Agent Plugins",
+      "purpose": "published and observed upstream identities",
+      "url": "https://github.com/agentplugins/agent-plugins-spec",
       "vendored": false
     }
   ]

@@ -19,3 +19,6 @@ build/
 *.pfx
 *.sqlite*
 *.db
+
+# Local agent evaluation evidence (never publish private traces)
+.agent-evaluation/

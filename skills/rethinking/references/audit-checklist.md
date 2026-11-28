@@ -1,18 +1,7 @@
 # ReThinking audit checklist
 
-## Inventory
-- Repository-wide instruction files
-- Skill entrypoints and references
-- Agent UI metadata / invocation policy
-- Plugin manifests and marketplaces
-- Validators/tests that encode instruction behavior
+Inventory tracked and effective scoped instructions: AGENTS.md, CLAUDE.md, Copilot instructions and path rules, skill roots/references, client metadata, manifests, routing docs and validators. Distinguish portable authority from generated adapters and actual host-loaded context.
 
-## Classify
-- KEEP: project-specific and still necessary
-- NARROW: valid but too broad or always-loaded
-- RELOCATE: useful only for a specialized task
-- REMOVE: duplicated, generic, stale, or counterproductive
-- UNVERIFIED: depends on a source or behavior not currently verified
+Classify material guidance KEEP, NARROW, RELOCATE, REMOVE or UNVERIFIED. Keep facts the model cannot infer and real permission/security/effect boundaries. Check competing skill triggers, unnecessary procedures, redundant reference loads and completion behavior. Report before/after permanent context size as an estimate unless actual token telemetry exists.
 
-## Completion
-Report changed scope, retained boundaries, removed/relocated guidance, validation evidence, and any unresolved items.
+For behavioral changes record provider/host sources, baseline and candidate revisions, frozen case corpus, target matrix, objective graders and results at the applicable L1/L2/L3 tiers. Do not claim runtime improvement from a linter. Audit-only means no source mutation. Conformance requires the applicable primary guidance, coverage, repairs or explicit rationale and passing applicable checks; missing evidence remains PARTIAL/UNVERIFIED.
