@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "repository": "agentplugins/agent-plugins-spec",
+  "observed_at": "2026-11-28",
+  "adopted": {
+    "version": "1.0.0",
+    "status": "PUBLISHED",
+    "commit": "ff8ab5e392cc87bd88d87c060815a87490e51003",
+    "tree": "407b02f03fce74dc7f7262c0f992dfce7dacfd3b",
+    "blobs": {
+      "schemas/1.0.0/plugin.schema.json": "8fed0e1fe45d0464aee880d3fbab228b71ecfc1e",
+      "schemas/1.0.0/mcp.schema.json": "a9139a4259b932c60b5351c8d9da6a5c60c97646",
+      "spec/1.0.0.md": "c95263bd61fc16608390006bc461e964ce21cd12"
+    }
+  },
+  "observed": {
+    "commit": "6395e8906b30e2f333b792bfaa981d790993d56f",
+    "tree": "97857628d0b73a3a77bd82bf4090e140184957a4",
+    "versions": [
+      {
+        "version": "1.0.0",
+        "status": "PUBLISHED"
+      },
+      {
+        "version": "1.1.0",
+        "status": "WORKING_DRAFT"
+      }
+    ],
+    "blobs": {
+      "schemas/1.0.0/plugin.schema.json": "8fed0e1fe45d0464aee880d3fbab228b71ecfc1e",
+      "schemas/1.0.0/mcp.schema.json": "a9139a4259b932c60b5351c8d9da6a5c60c97646",
+      "spec/1.0.0.md": "c95263bd61fc16608390006bc461e964ce21cd12",
+      "schemas/1.1.0/plugin.schema.json": "bb98a42be752d45d228f9a7d5c40ead2e87a4c4a",
+      "schemas/1.1.0/mcp.schema.json": "d5ce9aa397ed36031a1fed61f2d5aa948a953ad2",
+      "schemas/1.1.0/hooks.schema.json": "80a4df81d8e3d318a371f43c3515c8d28a04e0a2",
+      "spec/1.1.0.md": "bad53616d094b6ec328371f811b21fb10659e32f"
+    }
+  },
+  "site": {
+    "repository": "agentplugins/agent-plugins-site",
+    "commit": "03713b372ea828d85908a6094581c638d190a91c",
+    "tree": "9f411ad4ca3648aba335183e83369b9969d73349"
+  }
+}

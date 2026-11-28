@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "grader_id": "fixture-objective-grader-v1",
+  "min_holdout_cases": 12,
+  "repetitions": 3,
+  "max_quality_regression": 0,
+  "min_efficiency_improvement": 0.05,
+  "max_efficiency_regression": 0.05,
+  "per_case_nonregression": true,
+  "required_telemetry": [
+    "input_tokens",
+    "tool_calls",
+    "latency_ms",
+    "cost_usd"
+  ],
+  "cells": [
+    {
+      "id": "standalone-openai",
+      "level": "L2",
+      "host": "standalone",
+      "host_version": "fixture-host-v1",
+      "provider": "openai",
+      "model": "fixture-model",
+      "model_revision": "fixture-revision-v1",
+      "effort": "fixture-effort",
+      "settings_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "id": "standalone-anthropic",
+      "level": "L2",
+      "host": "standalone",
+      "host_version": "fixture-host-v1",
+      "provider": "anthropic",
+      "model": "fixture-model",
+      "model_revision": "fixture-revision-v1",
+      "effort": "fixture-effort",
+      "settings_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "id": "codex-openai",
+      "level": "L3",
+      "host": "codex",
+      "host_version": "fixture-host-v1",
+      "provider": "openai",
+      "model": "fixture-model",
+      "model_revision": "fixture-revision-v1",
+      "effort": "fixture-effort",
+      "settings_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "id": "copilot-vscode-anthropic",
+      "level": "L3",
+      "host": "copilot-vscode",
+      "host_version": "fixture-host-v1",
+      "provider": "anthropic",
+      "model": "fixture-model",
+      "model_revision": "fixture-revision-v1",
+      "effort": "fixture-effort",
+      "settings_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "id": "copilot-vscode-openai",
+      "level": "L3",
+      "host": "copilot-vscode",
+      "host_version": "fixture-host-v1",
+      "provider": "openai",
+      "model": "fixture-model",
+      "model_revision": "fixture-revision-v1",
+      "effort": "fixture-effort",
+      "settings_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "id": "claude-code-anthropic",
+      "level": "L3",
+      "host": "claude-code",
+      "host_version": "fixture-host-v1",
+      "provider": "anthropic",
+      "model": "fixture-model",
+      "model_revision": "fixture-revision-v1",
+      "effort": "fixture-effort",
+      "settings_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "id": "standalone-other",
+      "level": "L2",
+      "host": "standalone",
+      "host_version": "fixture-host-v1",
+      "provider": "other",
+      "model": "fixture-model",
+      "model_revision": "fixture-revision-v1",
+      "effort": "fixture-effort",
+      "settings_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  ]
+}

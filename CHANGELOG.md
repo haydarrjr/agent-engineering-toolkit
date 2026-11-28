@@ -2,6 +2,14 @@
 
 All notable project changes are documented here.
 
+## [1.5.0] - 2026-11-28
+
+- Provider-neutral ReThinking and Agent Plugins Author guidance, with scoped OpenAI, Anthropic, Copilot/VS Code and other host profiles.
+- Shared paired evaluation contract with offline L1 checks, L2/L3 observation collection/replay, held-out cases, cost/quality/safety gates and explicit evidence boundaries.
+- Published 1.0.0 retained; refreshed exact upstream provenance and isolated 1.1.0 draft inspection.
+- Native Claude Code adapter generation with explicit-only invocation controls, without changing the portable skills or forcing a provider.
+- Source CI remains credential-free; real provider/host runs, installation and measured improvement remain separate evidence.
+
 ## [1.4.0] - 2026-09-21
 
 ### Issue #24 Verification Governor

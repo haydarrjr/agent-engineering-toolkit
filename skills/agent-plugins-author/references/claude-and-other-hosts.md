@@ -1,0 +1,7 @@
+# Claude Code, Anthropic models and other hosts
+
+Do not conflate a model provider with an agent host. Claude inside GitHub Copilot uses Copilot's plugin discovery, permissions, tools and model-selection behavior. Native Claude Code uses its own plugin manifest and skill controls. Standalone Anthropic API is a third surface. No OpenAI-specific model, token, prompt-cache or reasoning API is required by portable skills.
+
+Claude Code documents a native .claude-plugin/plugin.json and skills/ discovery ([manifest](https://code.claude.com/docs/en/plugins/manifest-reference)). For explicit-only skills it supports disable-model-invocation: true ([skills](https://code.claude.com/docs/en/skills)). Generate that field only in an isolated native package; keep portable SKILL.md files canonical. The full AET package supplies `python scripts/materialize_claude_adapter.py --output dist/claude-code`. Run `claude plugin validate dist/claude-code` and, only with authority, test `claude --plugin-dir dist/claude-code` in a fresh session. The source generator does not install or launch Claude.
+
+For other LLM providers preserve Agent Skills format and inspect the chosen host's support, model/tool limits, permission system and real discovery. Use a host adapter only when needed; unsupported capabilities are UNVERIFIED, not silently emulated. Runtime compatibility must be observed for the precise provider, model, host and version.

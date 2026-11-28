@@ -5,7 +5,7 @@
 | Cross-language implementation, architecture, refactor, debugging, review | `software-craft` | implicit |
 | Python code, tests, packaging, Python architecture | `python-engineering-harness` | implicit |
 | Host-native delegation, compute-tier routing, host capability, runtime/profile decision, external-effect coordination | `margos` | explicit only |
-| AGENTS.md / skill / prompt / agent-configuration audit against current OpenAI ReThinking guidance | `rethinking` | explicit only |
+| AGENTS.md / skill / prompt / agent-configuration audit against applicable provider and host guidance | `rethinking` | explicit only |
 | Create, audit, port, package, validate, or reconcile Agent Plugins | `agent-plugins-author` | explicit only |
 
 ## Precedence

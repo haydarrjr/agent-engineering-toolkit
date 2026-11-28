@@ -26,6 +26,12 @@
 - Optional host-neutral root-compaction proposal contract
 - No mandatory external provider, MCP server, daemon, API key, or host compaction hook
 
+## 1.5 — Evaluation-driven engineering
+- Provider-neutral ReThinking and plugin authoring
+- Frozen paired evaluation, normalized telemetry and explicit L1/L2/L3 evidence
+- Native Claude Code source adapter and exact upstream observation
+- Real host/model holdout measurements remain to be collected before behavioral promotion
+
 ## Near term
 - Collect explicit live-provider routing and Context Reflex evidence before promoting Reflex beyond experimental
 - Collect external install reports across compatible hosts

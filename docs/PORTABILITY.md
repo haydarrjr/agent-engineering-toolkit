@@ -12,6 +12,18 @@ GitHub Copilot consumes the portable Agent Plugins package plus optional client-
 
 The Copilot marketplace lives at `.github/plugin/marketplace.json` and keeps strict Agent Plugins 1.0 validation enabled.
 
+## Claude Code and other model providers
+
+Claude models in Copilot use Copilot's client surfaces; do not apply Claude Code settings to VS Code. Native Claude Code can use a generated isolated adapter:
+
+```sh
+python scripts/materialize_claude_adapter.py --output dist/claude-code
+claude plugin validate dist/claude-code
+claude --plugin-dir dist/claude-code
+```
+
+Generation is source-only and does not install or run a client. The generated native skill roots enforce explicit-only invocation via Claude's documented field, without changing portable sources. Other hosts can consume the portable skills where supported. Determine effective model and tool permissions from actual host readback, not from provider name. See [evaluation](AGENT_EVALUATION.md) and [upstream](AGENT_PLUGIN_UPSTREAM.md).
+
 ## Evidence boundary
 
 Compatibility claims are bounded:

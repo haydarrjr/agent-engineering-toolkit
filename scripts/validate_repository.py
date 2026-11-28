@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import json, re, tomllib
+import json, re, subprocess, tomllib
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 EXPLICIT={'margos','rethinking','agent-plugins-author'}; IMPLICIT={'software-craft','python-engineering-harness'}
@@ -63,8 +63,13 @@ if agent_root.is_dir(): check({x.name for x in agent_root.glob('*.agent.md')}==e
 readme=(ROOT/'README.md').read_text(encoding='utf-8')
 check('actions/workflows/ci.yml/badge.svg' in readme,'README CI badge missing')
 
+try:
+    tracked = subprocess.run(['git','-C',str(ROOT),'ls-files','-z','--','.agent-evaluation'],check=True,capture_output=True).stdout
+    check(not tracked,'private evaluation evidence must not be tracked')
+except (OSError, subprocess.CalledProcessError):
+    pass
 for f in ROOT.rglob('*'):
-    if not f.is_file() or '.git' in f.parts or f.suffix.lower() in {'.zip'}: continue
+    if not f.is_file() or any(part in {'.git','.agent-evaluation','dist','build','__pycache__','.venv'} for part in f.relative_to(ROOT).parts) or f.suffix.lower() in {'.zip'}: continue
     if f.resolve()==Path(__file__).resolve(): continue
     if f.name in {'.env'} or f.suffix.lower() in {'.pem','.key','.p12','.pfx'}: errors.append(f'unsafe tracked file: {f.relative_to(ROOT)}')
     if f.stat().st_size < 2_000_000:

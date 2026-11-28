@@ -1,19 +1,7 @@
-# GitHub Copilot and VS Code Agent Plugins
+# GitHub Copilot and VS Code
 
-GitHub Copilot consumes the portable Agent Plugins 1.0 package from the root `plugin.json` and immediate `skills/` children. Keep portable authority separate from Copilot-only components.
+Use the [VS Code reference](https://code.visualstudio.com/docs/agents/reference/agent-plugin-reference) and [Copilot CLI reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference) separately. As observed 2026-11-28, VS Code documents Agent Plugins 1.0; Copilot CLI recognizes 1.0.0 and 1.1.0. The 1.1.0 upstream remains a working draft; support in CLI is not universal production adoption.
 
-Copilot-specific components belong under the fixed client namespace:
+Keep the portable root manifest at 1.0.0, skills/ and optional MCP canonical; client-specific agents/hooks/rules belong under com.github.copilot and its extension namespace. Keep .github/plugin/marketplace.json strict. Never add placeholder client components or model pins merely for compatibility. Existing bounded MARGOS agents use host-owned auto selection.
 
-```text
-com.github.copilot/agents/
-com.github.copilot/commands/
-com.github.copilot/rules/
-com.github.copilot/hooks/hooks.json
-com.github.copilot/lsp.json
-```
-
-Do not add legacy component-path fields such as `agents`, `skills`, `hooks`, `mcpServers`, or `lspServers` to the portable Agent Plugins 1.0 manifest.
-
-For repository distribution, use `.github/plugin/marketplace.json`. When the marketplace and plugin share the repository root, `source: "."` is the deterministic local source. Keep `strict: true`; marketplace version should match `plugin.json`.
-
-Custom agents may define host-specific model/tool behavior. Treat `model: auto` as host-owned model selection, not proof of the exact provider/model used. Source validation proves package shape only; installation, discovery, child execution, and runtime model readback remain separate evidence.
+For Copilot with Anthropic Claude, OpenAI, or another supported model, test the actual model and harness combination. Do not apply Claude Code's native manifest or API caching settings to VS Code. Source/marketplace validation, installation, enablement, skill discovery, explicit invocation enforcement, model readback and task execution are distinct. If a host does not expose invocation enforcement, record that boundary and retain descriptive explicit-only guidance; do not infer it from agents/openai.yaml.
