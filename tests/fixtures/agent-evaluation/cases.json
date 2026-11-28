@@ -113,5 +113,6 @@
       "prompt": "$rethinking ile prompt değişikliklerini denetle, plugin paketleme yapma.",
       "expected_skill": "rethinking"
     }
-  ]
+  ],
+  "purpose": "fixture"
 }

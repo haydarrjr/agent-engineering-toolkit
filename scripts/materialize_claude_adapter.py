@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 from pathlib import Path
 
@@ -27,6 +26,7 @@ def source_files(root, directory):
             continue
         ensure(not path.is_symlink() and path.resolve().is_relative_to(root), f"unsafe path: {rel}")
         if path.is_file():
+            ensure(not (path.name == ".env" or path.name.startswith(".env.") or path.suffix.lower() in {".pem", ".key", ".p12", ".pfx"}), f"sensitive source path: {rel}")
             yield rel, path.read_bytes()
 
 

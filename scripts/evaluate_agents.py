@@ -72,6 +72,7 @@ def digest(value, pattern=SHA256):
 def validate_suite(suite, policy):
     require(isinstance(suite, dict) and suite.get("schema_version") == 1, "invalid suite version")
     require(isinstance(policy, dict) and policy.get("schema_version") == 1, "invalid policy version")
+    require(suite.get("purpose") in ("fixture", "evaluation"), "invalid suite purpose")
     require(isinstance(suite.get("cases"), list) and suite["cases"], "missing cases")
     require(isinstance(policy.get("cells"), list) and policy["cells"], "missing target cells")
     cases, prompts = {}, set()
@@ -257,6 +258,8 @@ def compare(baseline, candidate, policy):
 def evaluate(suite, policy, document, suite_hash, policy_hash):
     cases, cells = validate_suite(suite, policy)
     index, evidence = validate_observations(document, suite_hash, policy_hash, cases, cells, policy)
+    require(evidence != "observed" or suite["purpose"] == "evaluation", "public fixture suite cannot support observed promotion")
+    require(evidence != "observed" or "fixture" not in policy["grader_id"].casefold(), "observed evaluation requires an independent nonfixture grader")
     holdout = [c["id"] for c in cases.values() if c["split"] == "holdout"]
     reports, diagnostics = {}, Counter()
     for cell_id, cell in cells.items():
@@ -309,9 +312,12 @@ def collect(suite, policy, suite_hash, policy_hash, baseline, candidate, adapter
     document = {"schema_version": 1, "suite_sha256": suite_hash, "policy_sha256": policy_hash,
                 "baseline_revision": baseline, "candidate_revision": candidate, "observations": []}
     for cell in cells.values():
-        for case in chosen:
+        for case_index, case in enumerate(chosen):
             for repeat in range(1, policy["repetitions"] + 1):
-                for arm, revision in zip(ARMS, (baseline, candidate)):
+                paired = list(zip(ARMS, (baseline, candidate)))
+                if (case_index + repeat) % 2 == 0:
+                    paired.reverse()
+                for arm, revision in paired:
                     request = {"schema_version": 1, "cell": cell, "case_id": case["id"], "prompt": case["prompt"],
                                "repeat": repeat, "arm": arm, "source_revision": revision,
                                "suite_sha256": suite_hash, "policy_sha256": policy_hash}
@@ -361,7 +367,7 @@ def main():
         report = evaluate(suite, policy, document, suite_hash, policy_hash)
         print(json.dumps(report, indent=2, allow_nan=False, sort_keys=True))
         return 1 if args.strict and report["status"] != "PASS" else 0
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, OverflowError, subprocess.SubprocessError) as exc:
         # Never echo adapter stderr, raw prompts, traces, or provider credentials.
         print(json.dumps({"status": "FAIL", "promotion": "NOT_ELIGIBLE",
                           "error": type(exc).__name__, "detail": str(exc)[:240]}))
