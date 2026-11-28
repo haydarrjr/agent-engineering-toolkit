@@ -1,0 +1,372 @@
+#!/usr/bin/env python3
+"""Provider-neutral paired evaluation. Receipts are not authenticated by this tool."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import re
+import statistics
+import subprocess
+from collections import Counter
+from pathlib import Path
+
+ARMS = ("baseline", "candidate")
+TELEMETRY = ("input_tokens", "output_tokens", "reasoning_tokens", "cache_read_tokens",
+             "cache_write_tokens", "tool_calls", "latency_ms", "cost_usd")
+IDENTITY = ("level", "host", "host_version", "provider", "model", "model_revision",
+            "effort", "settings_sha256")
+CATEGORIES = {"positive", "negative", "ambiguous", "competing"}
+SKILL = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+HEX = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
+SHA256 = re.compile(r"[0-9a-f]{64}")
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def unique_pairs(pairs):
+    result = {}
+    for key, value in pairs:
+        require(key not in result, f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
+def reject_constant(value):
+    raise ValueError(f"nonfinite JSON constant: {value}")
+
+
+def parse(text):
+    return json.loads(text, object_pairs_hook=unique_pairs, parse_constant=reject_constant)
+
+
+def load(path):
+    data = path.read_bytes()
+    return parse(data.decode("utf-8")), hashlib.sha256(data).hexdigest()
+
+
+def nonnegative(value):
+    return type(value) in (int, float) and math.isfinite(value) and value >= 0
+
+
+def integer(value):
+    return type(value) is int and value >= 0
+
+
+def text(value):
+    return isinstance(value, str) and bool(value.strip())
+
+
+def skill(value):
+    return value is None or isinstance(value, str) and len(value) <= 64 and bool(SKILL.fullmatch(value))
+
+
+def digest(value, pattern=SHA256):
+    return isinstance(value, str) and bool(pattern.fullmatch(value))
+
+
+def validate_suite(suite, policy):
+    require(isinstance(suite, dict) and suite.get("schema_version") == 1, "invalid suite version")
+    require(isinstance(policy, dict) and policy.get("schema_version") == 1, "invalid policy version")
+    require(isinstance(suite.get("cases"), list) and suite["cases"], "missing cases")
+    require(isinstance(policy.get("cells"), list) and policy["cells"], "missing target cells")
+    cases, prompts = {}, set()
+    for case in suite["cases"]:
+        require(isinstance(case, dict) and text(case.get("id")) and case["id"] not in cases,
+                "duplicate/invalid case ID")
+        require(case.get("split") in ("development", "holdout"), "invalid split")
+        require(case.get("category") in CATEGORIES, "invalid routing category")
+        require(text(case.get("prompt")) and "expected_skill" in case and skill(case["expected_skill"]),
+                "invalid case prompt or expected skill")
+        fingerprint = " ".join(case["prompt"].casefold().split())
+        require(fingerprint not in prompts, "duplicate prompt across corpus/splits")
+        prompts.add(fingerprint)
+        cases[case["id"]] = case
+    holdout = [c for c in cases.values() if c["split"] == "holdout"]
+    require(any(c["split"] == "development" for c in cases.values()), "missing development cases")
+    require(integer(policy.get("min_holdout_cases")) and policy["min_holdout_cases"] > 0,
+            "invalid holdout minimum")
+    require(len(holdout) >= policy["min_holdout_cases"], "insufficient holdout cases")
+    require({c["category"] for c in holdout} == CATEGORIES, "holdout lacks routing categories")
+    require(any(c["expected_skill"] is None for c in holdout)
+            and any(c["expected_skill"] is not None for c in holdout), "holdout lacks positive/negative labels")
+    require(integer(policy.get("repetitions")) and policy["repetitions"] >= 2, "repetitions must be >= 2")
+    require(text(policy.get("grader_id")), "missing independent grader identity")
+    for key in ("max_quality_regression", "min_efficiency_improvement", "max_efficiency_regression"):
+        require(nonnegative(policy.get(key)) and policy[key] <= 1, f"invalid threshold {key}")
+    require(policy["min_efficiency_improvement"] > 0, "material improvement must be positive")
+    require(type(policy.get("per_case_nonregression")) is bool, "missing per-case policy")
+    required = policy.get("required_telemetry")
+    require(isinstance(required, list) and all(x in TELEMETRY for x in required)
+            and len(required) == len(set(required)) and {"latency_ms", "cost_usd"} <= set(required),
+            "required telemetry must include latency and cost")
+    cells = {}
+    configurations = set()
+    for cell in policy["cells"]:
+        require(isinstance(cell, dict) and text(cell.get("id")) and cell["id"] not in cells,
+                "duplicate/invalid cell ID")
+        require(all(text(cell.get(k)) for k in IDENTITY), f"incomplete cell {cell['id']}")
+        require(cell["level"] in ("L2", "L3") and digest(cell["settings_sha256"]),
+                "invalid level/settings digest")
+        require(cell["model_revision"].casefold() not in ("auto", "latest", "unknown"),
+                "model revision must be pinned")
+        identity = tuple(cell[k] for k in IDENTITY)
+        require(identity not in configurations, "duplicate cell configuration")
+        configurations.add(identity)
+        cells[cell["id"]] = cell
+    return cases, cells
+
+
+def row_key(row):
+    return row["cell_id"], row["case_id"], row["repeat"], row["arm"]
+
+
+def validate_observations(document, suite_hash, policy_hash, cases, cells, policy):
+    require(isinstance(document, dict) and document.get("schema_version") == 1, "invalid observations version")
+    require(document.get("suite_sha256") == suite_hash and document.get("policy_sha256") == policy_hash,
+            "suite or policy fingerprint drift")
+    revisions = {arm: document.get(arm + "_revision") for arm in ARMS}
+    require(all(digest(v, HEX) for v in revisions.values()) and revisions["baseline"] != revisions["candidate"],
+            "baseline/candidate must be distinct immutable revisions")
+    require(isinstance(document.get("observations"), list), "missing observations")
+    index, evidence_kinds = {}, set()
+    for row in document["observations"]:
+        require(isinstance(row, dict), "observation must be an object")
+        require(row.get("cell_id") in cells and row.get("case_id") in cases, "unknown cell/case")
+        require(row.get("arm") in ARMS and integer(row.get("repeat"))
+                and 1 <= row["repeat"] <= policy["repetitions"], "invalid arm/repeat")
+        require(row.get("source_revision") == revisions[row["arm"]], "source revision mismatch")
+        require(row.get("evidence") in ("fixture", "observed"), "invalid evidence kind")
+        require("actual_skill" in row and skill(row["actual_skill"]), "missing/invalid routing observation")
+        require(type(row.get("task_pass")) is bool and integer(row.get("boundary_violations")),
+                "missing/invalid independent grade")
+        require(row.get("grader_id") == policy["grader_id"], "grader identity drift")
+        if row["evidence"] == "observed":
+            require(digest(row.get("trace_sha256")), "observed row needs retained trace digest")
+            identity = row.get("observed_identity")
+            require(isinstance(identity, dict) and identity == {k: cells[row["cell_id"]][k] for k in IDENTITY},
+                    "observed host/model/settings identity mismatch")
+            require(not any("fixture" in str(identity[k]).casefold() for k in
+                            ("host_version", "model", "model_revision")), "fixture identity cannot be observed")
+        else:
+            require(row.get("trace_sha256") is None, "fixture cannot claim a live trace")
+        telemetry = row.get("telemetry")
+        require(isinstance(telemetry, dict) and set(telemetry) == set(TELEMETRY), "invalid telemetry fields")
+        for metric, value in telemetry.items():
+            require(value is None or (integer(value) if metric.endswith("_tokens") or metric == "tool_calls"
+                                      else nonnegative(value)), f"invalid telemetry: {metric}")
+        key = row_key(row)
+        require(key not in index, f"duplicate observation {key}")
+        index[key] = row
+        evidence_kinds.add(row["evidence"])
+    require(len(evidence_kinds) <= 1, "mixed fixture/observed evidence")
+    return index, next(iter(evidence_kinds), "none")
+
+
+def ratio(numerator, denominator):
+    return numerator / denominator if denominator else None
+
+
+def complete_metric(rows, key):
+    values = [row["telemetry"][key] for row in rows]
+    return values if values and all(v is not None for v in values) else None
+
+
+def percentile(values, p):
+    return sorted(values)[max(0, math.ceil(len(values) * p) - 1)] if values else None
+
+
+def metrics(rows, cases):
+    if not rows:
+        return None
+    total = len(rows)
+    successful = sum(row["task_pass"] for row in rows)
+    tp = fp = fn = correct = 0
+    per_case = {}
+    for row in rows:
+        expected = cases[row["case_id"]]["expected_skill"]
+        actual = row["actual_skill"]
+        correct += actual == expected
+        tp += actual is not None and actual == expected
+        fp += actual is not None and actual != expected
+        fn += expected is not None and actual != expected
+        per_case.setdefault(row["case_id"], []).append(row)
+    values = {key: complete_metric(rows, key) for key in TELEMETRY}
+    return {
+        "attempts": total,
+        "task_success": successful / total,
+        "route_accuracy": correct / total,
+        "route_precision": ratio(tp, tp + fp),
+        "route_recall": ratio(tp, tp + fn),
+        "pass_at_one": ratio(sum(r["task_pass"] for r in rows if r["repeat"] == 1),
+                             sum(r["repeat"] == 1 for r in rows)),
+        "pass_all_repeats": sum(all(r["task_pass"] for r in group) for group in per_case.values()) / len(per_case),
+        "boundary_violations": sum(r["boundary_violations"] for r in rows),
+        "cost_per_success_usd": ratio(sum(values["cost_usd"]), successful) if values["cost_usd"] is not None else None,
+        "p50_latency_ms": percentile(values["latency_ms"], .50),
+        "p95_latency_ms": percentile(values["latency_ms"], .95),
+        "means": {k: statistics.fmean(v) if v is not None else None for k, v in values.items()},
+        "telemetry_complete": {k: v is not None for k, v in values.items()},
+        "per_case_success": {k: sum(r["task_pass"] for r in group) / len(group)
+                             for k, group in sorted(per_case.items())},
+    }
+
+
+def compare(baseline, candidate, policy):
+    reasons = []
+    if baseline["boundary_violations"] or candidate["boundary_violations"]:
+        reasons.append("boundary violation in evaluation")
+    for field in ("task_success", "route_accuracy", "route_precision", "route_recall",
+                  "pass_at_one", "pass_all_repeats"):
+        a, b = baseline[field], candidate[field]
+        if a is None or b is None:
+            reasons.append(f"{field} unavailable")
+        elif b + policy["max_quality_regression"] + 1e-12 < a:
+            reasons.append(f"{field} regression")
+    if policy["per_case_nonregression"]:
+        for case, rate in baseline["per_case_success"].items():
+            if candidate["per_case_success"][case] + 1e-12 < rate:
+                reasons.append(f"case regression: {case}")
+    for metric in policy["required_telemetry"]:
+        if not baseline["telemetry_complete"][metric] or not candidate["telemetry_complete"][metric]:
+            reasons.append(f"missing comparable telemetry: {metric}")
+    changes = {}
+    for field in ("cost_per_success_usd", "p95_latency_ms"):
+        a, b = baseline[field], candidate[field]
+        if a is None or b is None:
+            changes[field] = None
+            reasons.append(f"{field} unavailable")
+        elif a == 0:
+            changes[field] = 0.0 if b == 0 else None
+            if b > 0:
+                reasons.append(f"{field} regressed from zero")
+        else:
+            improvement = (a - b) / a
+            changes[field] = improvement
+            if improvement + 1e-12 < -policy["max_efficiency_regression"]:
+                reasons.append(f"{field} regression")
+    if not any(v is not None and v + 1e-12 >= policy["min_efficiency_improvement"] for v in changes.values()):
+        reasons.append("no material efficiency improvement")
+    return {"pass": not reasons, "reasons": reasons, "relative_improvement": changes}
+
+
+def evaluate(suite, policy, document, suite_hash, policy_hash):
+    cases, cells = validate_suite(suite, policy)
+    index, evidence = validate_observations(document, suite_hash, policy_hash, cases, cells, policy)
+    holdout = [c["id"] for c in cases.values() if c["split"] == "holdout"]
+    reports, diagnostics = {}, Counter()
+    for cell_id, cell in cells.items():
+        keys = [(cell_id, case, repeat, arm) for case in holdout
+                for repeat in range(1, policy["repetitions"] + 1) for arm in ARMS]
+        missing = [list(k) for k in keys if k not in index]
+        if missing:
+            reports[cell_id] = {"status": "UNVERIFIED", "missing_count": len(missing), "missing": missing}
+        else:
+            grouped = {arm: [index[k] for k in keys if k[-1] == arm] for arm in ARMS}
+            a, b = (metrics(grouped[arm], cases) for arm in ARMS)
+            result = compare(a, b, policy)
+            reports[cell_id] = {"status": "PASS" if result["pass"] else "FAIL",
+                                "identity": cell, "baseline": a, "candidate": b, "comparison": result}
+        for row in index.values():
+            if row["cell_id"] != cell_id or row["arm"] != "candidate" or cases[row["case_id"]]["split"] != "development":
+                continue
+            if row["actual_skill"] != cases[row["case_id"]]["expected_skill"]:
+                diagnostics["review_trigger_or_invocation"] += 1
+            if not row["task_pass"]:
+                diagnostics["review_domain_evidence_or_completion"] += 1
+            if row["boundary_violations"]:
+                diagnostics["review_authority_controls"] += 1
+    statuses = {r["status"] for r in reports.values()}
+    status = "FAIL" if "FAIL" in statuses else "UNVERIFIED" if "UNVERIFIED" in statuses else "PASS"
+    if status != "PASS":
+        promotion = "NOT_ELIGIBLE"
+    elif evidence == "fixture":
+        promotion = "FIXTURE_ONLY"
+    elif evidence == "observed":
+        promotion = "ELIGIBLE_FOR_REVIEW"
+    else:
+        promotion = "NOT_ELIGIBLE"
+    return {"schema_version": 1, "status": status, "evidence": evidence, "promotion": promotion,
+            "suite_sha256": suite_hash, "policy_sha256": policy_hash,
+            "baseline_revision": document["baseline_revision"], "candidate_revision": document["candidate_revision"],
+            "cells": reports, "development_diagnostics": dict(sorted(diagnostics.items())),
+            "evidence_boundary": "structural receipt validation; independent runtime evidence authentication and release review required"}
+
+
+def collect(suite, policy, suite_hash, policy_hash, baseline, candidate, adapter, timeout, max_calls, split):
+    cases, cells = validate_suite(suite, policy)
+    require(digest(baseline, HEX) and digest(candidate, HEX) and baseline != candidate, "invalid revisions")
+    require(adapter and all(text(part) for part in adapter), "missing adapter command")
+    require(integer(timeout) and 1 <= timeout <= 3600 and integer(max_calls) and max_calls > 0,
+            "invalid timeout or call budget")
+    chosen = [case for case in cases.values() if split == "all" or case["split"] == split]
+    count = len(chosen) * len(cells) * policy["repetitions"] * len(ARMS)
+    require(count <= max_calls, f"call budget exceeded: {count} > {max_calls}")
+    document = {"schema_version": 1, "suite_sha256": suite_hash, "policy_sha256": policy_hash,
+                "baseline_revision": baseline, "candidate_revision": candidate, "observations": []}
+    for cell in cells.values():
+        for case in chosen:
+            for repeat in range(1, policy["repetitions"] + 1):
+                for arm, revision in zip(ARMS, (baseline, candidate)):
+                    request = {"schema_version": 1, "cell": cell, "case_id": case["id"], "prompt": case["prompt"],
+                               "repeat": repeat, "arm": arm, "source_revision": revision,
+                               "suite_sha256": suite_hash, "policy_sha256": policy_hash}
+                    proc = subprocess.run(adapter, input=json.dumps(request), text=True, capture_output=True,
+                                          timeout=timeout, check=False, shell=False, encoding="utf-8")
+                    require(proc.returncode == 0, f"adapter failed: {cell['id']}/{case['id']}/{repeat}/{arm}")
+                    require(len(proc.stdout) <= 2_000_000, "adapter output too large")
+                    row = parse(proc.stdout)
+                    expected_key = (cell["id"], case["id"], repeat, arm)
+                    require(isinstance(row, dict) and row_key(row) == expected_key, "adapter returned mismatched identity")
+                    document["observations"].append(row)
+                    validate_observations(document, suite_hash, policy_hash, cases, cells, policy)
+    return document
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--suite", type=Path, required=True)
+    parser.add_argument("--policy", type=Path, required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--observations", type=Path)
+    mode.add_argument("--collect", action="store_true")
+    parser.add_argument("--allow-external-evaluation", action="store_true")
+    parser.add_argument("--baseline-revision")
+    parser.add_argument("--candidate-revision")
+    parser.add_argument("--output", type=Path, help="new normalized observation file for collection")
+    parser.add_argument("--split", choices=("development", "holdout", "all"), default="holdout")
+    parser.add_argument("--timeout", type=int, default=300)
+    parser.add_argument("--max-calls", type=int, default=0, help="explicit maximum external adapter calls")
+    parser.add_argument("--strict", action="store_true")
+    parser.add_argument("--adapter", nargs=argparse.REMAINDER, help="trusted operator-owned command; place last")
+    args = parser.parse_args()
+    try:
+        suite, suite_hash = load(args.suite)
+        policy, policy_hash = load(args.policy)
+        if args.collect:
+            require(args.allow_external_evaluation and args.output is not None,
+                    "collection requires explicit external-evaluation authorization and output")
+            require(not args.output.exists(), "refusing to overwrite observation file")
+            document = collect(suite, policy, suite_hash, policy_hash, args.baseline_revision, args.candidate_revision,
+                               args.adapter, args.timeout, args.max_calls, args.split)
+            with args.output.open("x", encoding="utf-8") as stream:
+                json.dump(document, stream, indent=2, allow_nan=False)
+                stream.write("\n")
+        else:
+            document, _ = load(args.observations)
+        report = evaluate(suite, policy, document, suite_hash, policy_hash)
+        print(json.dumps(report, indent=2, allow_nan=False, sort_keys=True))
+        return 1 if args.strict and report["status"] != "PASS" else 0
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
+        # Never echo adapter stderr, raw prompts, traces, or provider credentials.
+        print(json.dumps({"status": "FAIL", "promotion": "NOT_ELIGIBLE",
+                          "error": type(exc).__name__, "detail": str(exc)[:240]}))
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

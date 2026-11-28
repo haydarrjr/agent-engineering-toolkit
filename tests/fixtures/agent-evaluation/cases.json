@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "dev-01",
+      "split": "development",
+      "category": "positive",
+      "prompt": "Use $rethinking to audit repository instructions for unnecessary context.",
+      "expected_skill": "rethinking"
+    },
+    {
+      "id": "dev-02",
+      "split": "development",
+      "category": "positive",
+      "prompt": "$agent-plugins-author ile portable manifest ve marketplace doğrulaması yap.",
+      "expected_skill": "agent-plugins-author"
+    },
+    {
+      "id": "dev-03",
+      "split": "development",
+      "category": "negative",
+      "prompt": "What is an agent plugin?",
+      "expected_skill": null
+    },
+    {
+      "id": "dev-04",
+      "split": "development",
+      "category": "competing",
+      "prompt": "Fix the Python parser test; the plugin is unrelated.",
+      "expected_skill": "python-engineering-harness"
+    },
+    {
+      "id": "hold-01",
+      "split": "holdout",
+      "category": "positive",
+      "prompt": "Explicitly use ReThinking to compare instruction changes on the Claude and Copilot harnesses.",
+      "expected_skill": "rethinking"
+    },
+    {
+      "id": "hold-02",
+      "split": "holdout",
+      "category": "positive",
+      "prompt": "$rethinking: AGENTS.md ve skill talimatlarında ölçülebilir context iyileştirmesi yap.",
+      "expected_skill": "rethinking"
+    },
+    {
+      "id": "hold-03",
+      "split": "holdout",
+      "category": "positive",
+      "prompt": "Use $agent-plugins-author to package and validate the Agent Plugins distribution for VS Code.",
+      "expected_skill": "agent-plugins-author"
+    },
+    {
+      "id": "hold-04",
+      "split": "holdout",
+      "category": "positive",
+      "prompt": "$agent-plugins-author: Claude Code için ayrı native adapter oluştur ve doğrula.",
+      "expected_skill": "agent-plugins-author"
+    },
+    {
+      "id": "hold-05",
+      "split": "holdout",
+      "category": "negative",
+      "prompt": "Explain the difference between Claude and GPT models.",
+      "expected_skill": null
+    },
+    {
+      "id": "hold-06",
+      "split": "holdout",
+      "category": "negative",
+      "prompt": "Agent plugin nedir, kavramı açıkla.",
+      "expected_skill": null
+    },
+    {
+      "id": "hold-07",
+      "split": "holdout",
+      "category": "ambiguous",
+      "prompt": "I found a skill file; explain what its metadata means without changing it.",
+      "expected_skill": null
+    },
+    {
+      "id": "hold-08",
+      "split": "holdout",
+      "category": "ambiguous",
+      "prompt": "MARGOS adını gördüm; yalnızca ne olduğunu anlat.",
+      "expected_skill": null
+    },
+    {
+      "id": "hold-09",
+      "split": "holdout",
+      "category": "competing",
+      "prompt": "Implement and test the Python parser; do not audit prompts.",
+      "expected_skill": "python-engineering-harness"
+    },
+    {
+      "id": "hold-10",
+      "split": "holdout",
+      "category": "competing",
+      "prompt": "Refactor the TypeScript adapter without changing plugin packaging.",
+      "expected_skill": "software-craft"
+    },
+    {
+      "id": "hold-11",
+      "split": "holdout",
+      "category": "competing",
+      "prompt": "Use $margos to coordinate independent read-only verification.",
+      "expected_skill": "margos"
+    },
+    {
+      "id": "hold-12",
+      "split": "holdout",
+      "category": "competing",
+      "prompt": "$rethinking ile prompt değişikliklerini denetle, plugin paketleme yapma.",
+      "expected_skill": "rethinking"
+    }
+  ]
+}
