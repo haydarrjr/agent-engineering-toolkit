@@ -1,14 +1,10 @@
-import json, re, unittest
+import json
+import unittest
 from pathlib import Path
+from scripts.leaf_contract import validate_leaf
 ROOT=Path(__file__).resolve().parents[1]
 MARGOS=ROOT/'skills/margos'
 COPILOT=ROOT/'com.github.copilot/agents'
-
-def frontmatter(path):
-    text=path.read_text(encoding='utf-8')
-    match=re.match(r'^---\n(.*?)\n---\n',text,re.S)
-    if not match: raise AssertionError(f'missing frontmatter: {path}')
-    return match.group(1)
 
 class MargosHostAdapterTests(unittest.TestCase):
     def test_root_policy_is_provider_agnostic_and_three_layered(self):
@@ -50,12 +46,22 @@ class MargosHostAdapterTests(unittest.TestCase):
         paths=sorted(COPILOT.glob('*.agent.md'))
         self.assertEqual({p.name for p in paths},{'margos-scout.agent.md','margos-worker.agent.md','margos-verifier.agent.md','margos-critic.agent.md'})
         for p in paths:
-            fm=frontmatter(p)
-            self.assertRegex(fm,re.compile(r'^model:\s*auto\s*$',re.M),msg=p.name)
-            self.assertRegex(fm,re.compile(r'^user-invocable:\s*false\s*$',re.M),msg=p.name)
-            tools=re.search(r'^tools:\s*\[(.*?)\]\s*$',fm,re.M)
-            self.assertIsNotNone(tools,p.name)
-            self.assertNotIn('agent',{x.strip().lower() for x in tools.group(1).split(',')})
+            role = p.name.removesuffix(".agent.md")
+            source = p.read_text(encoding="utf-8")
+            validate_leaf(role, source)
+            for tool in ("agent", "task", "agent/runSubagent", "*", "server/*", "read"):
+                with self.subTest(role=role, extra=tool), self.assertRaises(ValueError):
+                    validate_leaf(role, source.replace("tools: [", f"tools: [{tool}, "))
+
+    def test_leaf_rejects_write_drift_and_overrides(self):
+        for role in ("margos-scout", "margos-critic", "margos-verifier"):
+            source = (COPILOT / (role + ".agent.md")).read_text(encoding="utf-8")
+            for extra in ("edit", "execute"):
+                with self.subTest(role=role, extra=extra), self.assertRaises(ValueError):
+                    validate_leaf(role, source.replace("tools: [", f"tools: [{extra}, "))
+            for override in ("tools: [edit]", "model: any", "hooks: {}", "agents: [worker]", "<<: *defaults"):
+                with self.subTest(override=override), self.assertRaises(ValueError):
+                    validate_leaf(role, source.replace("model: auto", "model: auto\n" + override))
 
     def test_no_mcp_runtime_is_added(self):
         self.assertFalse((ROOT/'mcp.json').exists())
