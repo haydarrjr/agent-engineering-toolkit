@@ -64,34 +64,21 @@ jobs:
         run: python skills/agent-plugins-author/scripts/reconcile_surfaces.py .
       - name: Reproducible release
         run: python scripts/build_release.py --check-reproducible
-
-
-  cleanup_non_main_branches:
-    name: cleanup non-main branches
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[cleanup-non-main-branches]')
-    needs: validate
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - name: Delete every non-main branch
-        shell: bash
+      - name: Check native Claude source parity
         run: |
-          set -euo pipefail
-          git ls-remote --heads origin |
-            awk '{sub("refs/heads/", "", $2); print $2}' |
-            while IFS= read -r branch; do
-              if [ "$branch" = "main" ]; then
-                continue
-              fi
-              echo "Deleting branch: $branch"
-              git push origin --delete "$branch"
-            done
-          remaining="$(git ls-remote --heads origin | awk '{sub("refs/heads/", "", $2); print $2}')"
-          if [ "$remaining" != "main" ]; then
-            echo "Expected only main after cleanup; found:"
-            printf '%s\n' "$remaining"
-            exit 1
-          fi
-          echo "Branch cleanup verified: main is the only branch."
+          python scripts/materialize_claude_adapter.py --output dist/claude
+          python scripts/materialize_claude_adapter.py --output dist/claude --check
+      - name: Verify distribution and write checksum
+        if: matrix.python-version == '3.12'
+        run: |
+          cd dist
+          python -m zipfile -t agent-engineering-toolkit-*.zip
+          sha256sum agent-engineering-toolkit-*.zip > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: matrix.python-version == '3.12'
+        with:
+          name: aet-source-${{ github.sha }}
+          if-no-files-found: error
+          path: |
+            dist/agent-engineering-toolkit-*.zip
+            dist/SHA256SUMS
