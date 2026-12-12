@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-import json, re
+import json
+from leaf_contract import ROLE_TOOLS, validate_leaf
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 MARGOS=ROOT/'skills/margos'
 COPILOT=ROOT/'com.github.copilot/agents'
-EXPECTED={'margos-scout.agent.md','margos-worker.agent.md','margos-verifier.agent.md','margos-critic.agent.md'}
+EXPECTED = {role + ".agent.md" for role in ROLE_TOOLS}
 errors=[]
 
 def check(cond,msg):
@@ -91,16 +92,10 @@ check('model: auto' in copilot,'Copilot model selection must remain host-owned')
 actual={p.name for p in COPILOT.glob('*.agent.md')} if COPILOT.is_dir() else set()
 check(actual==EXPECTED,f'Copilot MARGOS agents mismatch: {sorted(actual)}')
 for p in sorted(COPILOT.glob('*.agent.md')):
-    text=p.read_text(encoding='utf-8')
-    match=re.match(r'^---\n(.*?)\n---\n',text,re.S)
-    check(match is not None,f'{p.name}: missing frontmatter')
-    if not match: continue
-    fm=match.group(1)
-    check(re.search(r'^model:\s*auto\s*$',fm,re.M) is not None,f'{p.name}: model must be auto')
-    check(re.search(r'^user-invocable:\s*false\s*$',fm,re.M) is not None,f'{p.name}: must be hidden leaf agent')
-    tools=re.search(r'^tools:\s*\[(.*?)\]\s*$',fm,re.M)
-    check(tools is not None,f'{p.name}: tools list missing')
-    if tools: check('agent' not in {x.strip().lower() for x in tools.group(1).split(',')},f'{p.name}: recursive agent tool forbidden')
+    try:
+        validate_leaf(p.name.removesuffix(".agent.md"), p.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        errors.append(f"{p.name}: {exc}")
 
 check(not (ROOT/'mcp.json').exists(),'MARGOS public package must not add mcp.json')
 if errors:

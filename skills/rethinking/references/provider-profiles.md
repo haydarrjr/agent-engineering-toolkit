@@ -7,7 +7,7 @@ Portable defaults: precise trigger scope, progressive disclosure, outcome-orient
 | Surface | Current primary guidance | Scope |
 | --- | --- | --- |
 | OpenAI models / Codex | [ReThinking](https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra) | Instruction economy, skill index, scoped rules and autonomy |
-| OpenAI Responses API | [GPT-6.2 migration](https://developers.openai.com/api/docs/guides/latest-model) | Application-owned prompt placement, reasoning continuity and cache behavior |
+| OpenAI Responses API | [Current migration guide](https://developers.openai.com/api/docs/guides/latest-model) | Application-owned prompt placement, reasoning continuity and cache behavior |
 | Anthropic models | [Skill authoring](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices), [Agent Skills](https://www.anthropic.com/research/equipping-agents-for-the-real-world-with-agent-skills) | Concision, progressive disclosure, evaluation-first iteration |
 | Anthropic Messages API | [Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching), [Context editing](https://platform.claude.com/docs/en/build-with-claude/context-editing) | Provider-specific prefix, cache reads/writes, supported context operations |
 | Claude Code | [Skills](https://code.claude.com/docs/en/skills), [plugin manifest](https://code.claude.com/docs/en/plugins/manifest-reference) | CLAUDE.md, native invocation controls, adapter and permissions |
@@ -18,7 +18,13 @@ Read only the profiles that match the task. Record URL, accessed date, scope and
 
 ## API-owned vs host-owned
 
-For a confirmed GPT-6.2 Responses API integration, review reusable developer messages at the beginning of input vs request-local instructions; avoid edits that invalidate prior reasoning and cache eligibility. Do not prescribe this serialization to Claude or to managed IDE hosts.
+### OpenAI profile checked 2026-12-13
+
+The [migration guide](https://developers.openai.com/api/docs/guides/latest-model) covered GPT-6.3 Astra on this date. Recheck its heading when the target changes. Preserve the existing prompt for the first run. Test one deletion or change at a time. Keep task-specific output, verification and permission constraints. Probe responses to a mistaken premise, a recoverable blocker and an incomplete first attempt. Define progress updates and audience only when the client needs them.
+
+For application-owned Responses or Agents API migration, check incompatible Pro and Ultrafast settings, including saved sessions. Preserve supported effort and tool settings. [Persistent reasoning](https://developers.openai.com/api/docs/guides/persistent-reasoning) excludes fixed effort. Compare it separately from High. Keep cache continuity and request serialization specific to the actual API.
+
+For managed clients, capture actual host build, model revision, effort, [speed mode](https://learn.chatgpt.com/docs/agent-configuration/speed), available tools and permission settings. Verify [instruction precedence](https://learn.chatgpt.com/docs/agent-configuration/agents-md) and [subagent inheritance](https://learn.chatgpt.com/docs/agent-configuration/subagents) for the active client. An Auto selection or a displayed alias cannot establish a pinned runtime identity. If the old model is unavailable, label any substitute as a different comparison.
 
 For a confirmed Anthropic Messages API integration, review stable tools/system/messages prefixes and supported cache_control breakpoints; account separately for cache writes and reads. Check context editing/compaction support, thinking-block continuity, and actual provider usage fields. Do not map OpenAI reasoning or caching fields onto Claude. Preserve stable prefixes unless a measured change is worthwhile.
 

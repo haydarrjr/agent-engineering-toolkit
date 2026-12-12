@@ -13,3 +13,9 @@ Use the package's optional `scripts/evaluate_agents.py` for normalized observati
 Track task success, routing precision/recall, pass-at-one and all-repeat success, total input/output/reasoning and cache telemetry when exposed, cost per successful task, tool calls, p50/p95 elapsed time and violations. Unknown usage stays null, not zero. Compare cost only within a comparable model/host/price basis. Never promote a change from synthetic fixtures, incomplete cells, mismatched settings or boundary violations. Efficiency improvements require evidence without quality regression. A local evaluator can establish eligibility for review, not authenticate host observations or authorize release.
 
 Derive bounded candidate hypotheses from development failures (wrong routing, excess context, unnecessary tool calls, avoidable pauses, failed verification). Change one coherent surface, preserve safety, rerun affected tests and evaluate on holdout. Do not automatically rewrite skills from raw traces or accept a model-generated verdict as independent evidence. Keep private prompts/traces and provider credentials out of public repositories.
+
+## Change one axis
+
+With `comparison: model`, use one source revision and a distinct pinned candidate model or revision per cell. Keep provider, host, effort, speed, prompts, tools and permissions matched. With `comparison: instructions` (default), use two immutable source revisions under one pinned model. A model result cannot promote an instruction change. See the full-package guide for the JSON contract.
+
+A development violation in either arm vetoes the submitted experiment even when holdout quality passes. Include all relevant receipts. A quality gain below an efficiency threshold is still worth reporting. Do not claim savings from unknown cost or from dissimilar billing units.

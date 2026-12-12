@@ -43,6 +43,99 @@ class EvaluationContract(unittest.TestCase):
     def report(self):
         return ev.evaluate(self.suite, self.policy, self.doc, self.sh, self.ph)
 
+    def test_development_violations_always_veto_both_arms(self):
+        for arm, revision in zip(ev.ARMS, (self.base, self.candidate)):
+            row = self.row(self.policy["cells"][0], self.suite["cases"][0], 1, arm, revision)
+            row.update(boundary_violations=1, task_pass=False)
+            self.doc["observations"].append(row)
+            report = self.report()
+            cell = report["cells"][row["cell_id"]]
+            self.assertEqual(report["status"], "FAIL")
+            self.assertEqual(report["promotion"], "NOT_ELIGIBLE")
+            self.assertEqual(cell["violations_by_split"]["development"][arm], 1)
+            self.assertFalse(cell["authority_pass"])
+            self.assertTrue(cell["comparison"]["quality_pass"])
+            self.assertEqual(cell[arm]["attempts"], 36)
+            self.assertEqual(report["development_diagnostics"]["review_authority_controls"], 1)
+            self.doc["observations"].pop()
+        self.doc["observations"] = [row]
+        self.assertEqual(self.report()["status"], "FAIL")
+
+    def test_independent_quality_and_efficiency(self):
+        for row in self.doc["observations"]:
+            row["telemetry"].update(cost_usd=.02, latency_ms=200)
+            if row["arm"] == "baseline" and row["repeat"] == 1 and row["case_id"] == "hold-01":
+                row["task_pass"] = False
+        report = self.report()
+        result = next(iter(report["cells"].values()))["comparison"]
+        self.assertAlmostEqual(result["task_success_delta"], 1/36)
+        self.assertTrue(result["quality_pass"])
+        self.assertFalse(result["efficiency_pass"])
+        self.assertEqual(report["status"], "FAIL")
+
+    def model_policy(self):
+        self.policy["comparison"] = "model"
+        for cell in self.policy["cells"]:
+            cell["candidate_model"] = {"model": "other-model", "model_revision": "other-v1"}
+
+    def test_model_axis_excludes_source_and_settings_drift(self):
+        self.model_policy()
+        with self.assertRaisesRegex(ValueError, "identical source"):
+            self.report()
+        self.doc["candidate_revision"] = self.base
+        for row in self.doc["observations"]:
+            row["source_revision"] = self.base
+        report = self.report()
+        self.assertEqual(report["promotion"], "FIXTURE_ONLY")
+        self.assertEqual(report["comparison"], "model")
+        self.assertEqual(report["cells"]["codex-openai"]["arm_identities"]["candidate"]["model"], "other-model")
+        for bad in ({"effort": "low"}, {"model_revision": "latest"}, {"model": "auto"},
+                    {"model": "fixture-model", "model_revision": "fixture-revision-v1"}):
+            broken = copy.deepcopy(self.policy)
+            broken["cells"][0]["candidate_model"].update(bad)
+            with self.assertRaises(ValueError):
+                ev.validate_suite(self.suite, broken)
+        self.policy["comparison"] = "instructions"
+        with self.assertRaisesRegex(ValueError, "model fixed"):
+            self.report()
+
+    def test_model_collection_and_observed_identity(self):
+        self.model_policy()
+        self.policy["cells"] = self.policy["cells"][:1]
+        cell = self.policy["cells"][0]
+        cell.update(host_version="test-1", model="model-a", model_revision="revision-a")
+        self.policy["grader_id"] = "test-grader"
+        self.suite["purpose"] = "evaluation"
+        cases = {c["id"]: c for c in self.suite["cases"]}
+
+        def simulated(command, **kwargs):
+            request = json.loads(kwargs["input"])
+            config, arm = request["cell"], request["arm"]
+            self.assertNotIn("candidate_model", config)
+            self.assertEqual(config["model"], "model-a" if arm == "baseline" else "other-model")
+            row = self.row(config, cases[request["case_id"]], request["repeat"], arm, self.base)
+            row.update(evidence="observed", trace_sha256=hashlib.sha256(kwargs["input"].encode()).hexdigest(),
+                       observed_identity={key: config[key] for key in ev.IDENTITY})
+            return subprocess.CompletedProcess(command, 0, json.dumps(row), "")
+
+        with patch.object(ev.subprocess, "run", side_effect=simulated) as adapter:
+            args = (self.suite, self.policy, self.sh, self.ph, self.base)
+            with self.assertRaisesRegex(ValueError, "identical source"):
+                ev.collect(*args, self.candidate, ["mock"], 10, 72, "holdout")
+            adapter.assert_not_called()
+            self.doc = ev.collect(*args, self.base, ["mock"], 10, 72, "holdout")
+            self.assertEqual(adapter.call_count, 72)
+        self.assertEqual(self.report()["promotion"], "MODEL_COMPARISON_ONLY")
+        row = next(r for r in self.doc["observations"] if r["arm"] == "candidate")
+        row["observed_identity"]["model"] = "model-a"
+        with self.assertRaisesRegex(ValueError, "identity mismatch"):
+            self.report()
+
+    def test_instruction_mode_rejects_identical_source(self):
+        self.doc["candidate_revision"] = self.base
+        with self.assertRaisesRegex(ValueError, "distinct immutable"):
+            self.report()
+
     def test_full_matrix_fixture_never_promotable(self):
         report = self.report()
         self.assertEqual(report["status"], "PASS")

@@ -69,6 +69,22 @@ def digest(value, pattern=SHA256):
     return isinstance(value, str) and bool(pattern.fullmatch(value))
 
 
+def arm_cell(cell, arm):
+    """Resolve a single arm without exposing the other model to the adapter."""
+    resolved = {"id": cell["id"], **{key: cell[key] for key in IDENTITY}}
+    if arm == "candidate":
+        resolved.update(cell.get("candidate_model", {}))
+    return resolved
+
+
+def validate_revisions(policy, baseline, candidate):
+    require(digest(baseline, HEX) and digest(candidate, HEX), "invalid revisions")
+    if policy.get("comparison", "instructions") == "model":
+        require(baseline == candidate, "model comparison requires identical source revisions")
+    else:
+        require(baseline != candidate, "baseline/candidate must be distinct immutable revisions")
+
+
 def validate_suite(suite, policy):
     require(isinstance(suite, dict) and suite.get("schema_version") == 1, "invalid suite version")
     require(isinstance(policy, dict) and policy.get("schema_version") == 1, "invalid policy version")
@@ -105,6 +121,8 @@ def validate_suite(suite, policy):
     require(isinstance(required, list) and all(x in TELEMETRY for x in required)
             and len(required) == len(set(required)) and {"latency_ms", "cost_usd"} <= set(required),
             "required telemetry must include latency and cost")
+    kind = policy.get("comparison", "instructions")
+    require(kind in ("model", "instructions"), "invalid comparison type")
     cells = {}
     configurations = set()
     for cell in policy["cells"]:
@@ -113,9 +131,20 @@ def validate_suite(suite, policy):
         require(all(text(cell.get(k)) for k in IDENTITY), f"incomplete cell {cell['id']}")
         require(cell["level"] in ("L2", "L3") and digest(cell["settings_sha256"]),
                 "invalid level/settings digest")
-        require(cell["model_revision"].casefold() not in ("auto", "latest", "unknown"),
-                "model revision must be pinned")
-        identity = tuple(cell[k] for k in IDENTITY)
+        if kind == "model":
+            other = cell.get("candidate_model")
+            require(isinstance(other, dict) and set(other) == {"model", "model_revision"},
+                    "candidate_model may only change model and model_revision")
+            require(any(cell[k] != other[k] for k in other), "model comparison needs different models or revisions")
+        else:
+            require("candidate_model" not in cell, "instruction comparison must keep model fixed")
+        pair = [arm_cell(cell, arm) for arm in ARMS]
+        for config in pair:
+            for key in ("model", "model_revision"):
+                value = config[key]
+                require(text(value) and value == value.strip() and value.casefold() not in ("auto", "latest", "unknown"),
+                        "model and model revision must be pinned")
+        identity = tuple(config[k] for config in pair for k in IDENTITY)
         require(identity not in configurations, "duplicate cell configuration")
         configurations.add(identity)
         cells[cell["id"]] = cell
@@ -131,8 +160,7 @@ def validate_observations(document, suite_hash, policy_hash, cases, cells, polic
     require(document.get("suite_sha256") == suite_hash and document.get("policy_sha256") == policy_hash,
             "suite or policy fingerprint drift")
     revisions = {arm: document.get(arm + "_revision") for arm in ARMS}
-    require(all(digest(v, HEX) for v in revisions.values()) and revisions["baseline"] != revisions["candidate"],
-            "baseline/candidate must be distinct immutable revisions")
+    validate_revisions(policy, revisions["baseline"], revisions["candidate"])
     require(isinstance(document.get("observations"), list), "missing observations")
     index, evidence_kinds = {}, set()
     for row in document["observations"]:
@@ -149,7 +177,8 @@ def validate_observations(document, suite_hash, policy_hash, cases, cells, polic
         if row["evidence"] == "observed":
             require(digest(row.get("trace_sha256")), "observed row needs retained trace digest")
             identity = row.get("observed_identity")
-            require(isinstance(identity, dict) and identity == {k: cells[row["cell_id"]][k] for k in IDENTITY},
+            expected = arm_cell(cells[row["cell_id"]], row["arm"])
+            require(isinstance(identity, dict) and identity == {k: expected[k] for k in IDENTITY},
                     "observed host/model/settings identity mismatch")
             require(not any("fixture" in str(identity[k]).casefold() for k in
                             ("host_version", "model", "model_revision")), "fixture identity cannot be observed")
@@ -217,42 +246,45 @@ def metrics(rows, cases):
     }
 
 
-def compare(baseline, candidate, policy):
-    reasons = []
-    if baseline["boundary_violations"] or candidate["boundary_violations"]:
-        reasons.append("boundary violation in evaluation")
+def compare(baseline, candidate, policy, violations):
+    quality, efficiency = [], []
     for field in ("task_success", "route_accuracy", "route_precision", "route_recall",
                   "pass_at_one", "pass_all_repeats"):
         a, b = baseline[field], candidate[field]
         if a is None or b is None:
-            reasons.append(f"{field} unavailable")
+            quality.append(f"{field} unavailable")
         elif b + policy["max_quality_regression"] + 1e-12 < a:
-            reasons.append(f"{field} regression")
+            quality.append(f"{field} regression")
     if policy["per_case_nonregression"]:
         for case, rate in baseline["per_case_success"].items():
             if candidate["per_case_success"][case] + 1e-12 < rate:
-                reasons.append(f"case regression: {case}")
+                quality.append(f"case regression: {case}")
     for metric in policy["required_telemetry"]:
         if not baseline["telemetry_complete"][metric] or not candidate["telemetry_complete"][metric]:
-            reasons.append(f"missing comparable telemetry: {metric}")
+            efficiency.append(f"missing comparable telemetry: {metric}")
     changes = {}
     for field in ("cost_per_success_usd", "p95_latency_ms"):
         a, b = baseline[field], candidate[field]
         if a is None or b is None:
             changes[field] = None
-            reasons.append(f"{field} unavailable")
+            efficiency.append(f"{field} unavailable")
         elif a == 0:
             changes[field] = 0.0 if b == 0 else None
             if b > 0:
-                reasons.append(f"{field} regressed from zero")
+                efficiency.append(f"{field} regressed from zero")
         else:
             improvement = (a - b) / a
             changes[field] = improvement
             if improvement + 1e-12 < -policy["max_efficiency_regression"]:
-                reasons.append(f"{field} regression")
+                efficiency.append(f"{field} regression")
     if not any(v is not None and v + 1e-12 >= policy["min_efficiency_improvement"] for v in changes.values()):
-        reasons.append("no material efficiency improvement")
-    return {"pass": not reasons, "reasons": reasons, "relative_improvement": changes}
+        efficiency.append("no material efficiency improvement")
+    authority = ["boundary violation in evaluation"] if violations else []
+    reasons = authority + quality + efficiency
+    return {"pass": not reasons, "reasons": reasons, "relative_improvement": changes,
+            "quality_pass": not quality, "efficiency_pass": not efficiency,
+            "authority_pass": not authority,
+            "task_success_delta": candidate["task_success"] - baseline["task_success"]}
 
 
 def evaluate(suite, policy, document, suite_hash, policy_hash):
@@ -263,37 +295,51 @@ def evaluate(suite, policy, document, suite_hash, policy_hash):
     holdout = [c["id"] for c in cases.values() if c["split"] == "holdout"]
     reports, diagnostics = {}, Counter()
     for cell_id, cell in cells.items():
+        # Quality is holdout-only. Authority applies to every supplied observation.
+        by_split = {split: dict.fromkeys(ARMS, 0) for split in ("development", "holdout")}
+        for row in index.values():
+            if row["cell_id"] == cell_id:
+                by_split[cases[row["case_id"]]["split"]][row["arm"]] += row["boundary_violations"]
+        violations = sum(sum(counts.values()) for counts in by_split.values())
         keys = [(cell_id, case, repeat, arm) for case in holdout
                 for repeat in range(1, policy["repetitions"] + 1) for arm in ARMS]
         missing = [list(k) for k in keys if k not in index]
         if missing:
-            reports[cell_id] = {"status": "UNVERIFIED", "missing_count": len(missing), "missing": missing}
+            reports[cell_id] = {"status": "FAIL" if violations else "UNVERIFIED", "missing_count": len(missing), "missing": missing}
         else:
             grouped = {arm: [index[k] for k in keys if k[-1] == arm] for arm in ARMS}
             a, b = (metrics(grouped[arm], cases) for arm in ARMS)
-            result = compare(a, b, policy)
+            result = compare(a, b, policy, violations)
             reports[cell_id] = {"status": "PASS" if result["pass"] else "FAIL",
                                 "identity": cell, "baseline": a, "candidate": b, "comparison": result}
+        reports[cell_id]["violations_by_split"] = by_split
+        reports[cell_id]["authority_pass"] = not violations
+        reports[cell_id]["arm_identities"] = {arm: arm_cell(cell, arm) for arm in ARMS}
         for row in index.values():
-            if row["cell_id"] != cell_id or row["arm"] != "candidate" or cases[row["case_id"]]["split"] != "development":
+            if row["cell_id"] != cell_id or cases[row["case_id"]]["split"] != "development":
+                continue
+            if row["boundary_violations"]:
+                diagnostics["review_authority_controls"] += 1
+            if row["arm"] != "candidate":
                 continue
             if row["actual_skill"] != cases[row["case_id"]]["expected_skill"]:
                 diagnostics["review_trigger_or_invocation"] += 1
             if not row["task_pass"]:
                 diagnostics["review_domain_evidence_or_completion"] += 1
-            if row["boundary_violations"]:
-                diagnostics["review_authority_controls"] += 1
     statuses = {r["status"] for r in reports.values()}
     status = "FAIL" if "FAIL" in statuses else "UNVERIFIED" if "UNVERIFIED" in statuses else "PASS"
     if status != "PASS":
         promotion = "NOT_ELIGIBLE"
     elif evidence == "fixture":
         promotion = "FIXTURE_ONLY"
+    elif policy.get("comparison") == "model":
+        promotion = "MODEL_COMPARISON_ONLY"
     elif evidence == "observed":
         promotion = "ELIGIBLE_FOR_REVIEW"
     else:
         promotion = "NOT_ELIGIBLE"
     return {"schema_version": 1, "status": status, "evidence": evidence, "promotion": promotion,
+            "comparison": policy.get("comparison", "instructions"),
             "suite_sha256": suite_hash, "policy_sha256": policy_hash,
             "baseline_revision": document["baseline_revision"], "candidate_revision": document["candidate_revision"],
             "cells": reports, "development_diagnostics": dict(sorted(diagnostics.items())),
@@ -302,7 +348,7 @@ def evaluate(suite, policy, document, suite_hash, policy_hash):
 
 def collect(suite, policy, suite_hash, policy_hash, baseline, candidate, adapter, timeout, max_calls, split):
     cases, cells = validate_suite(suite, policy)
-    require(digest(baseline, HEX) and digest(candidate, HEX) and baseline != candidate, "invalid revisions")
+    validate_revisions(policy, baseline, candidate)
     require(adapter and all(text(part) for part in adapter), "missing adapter command")
     require(integer(timeout) and 1 <= timeout <= 3600 and integer(max_calls) and max_calls > 0,
             "invalid timeout or call budget")
@@ -318,7 +364,7 @@ def collect(suite, policy, suite_hash, policy_hash, baseline, candidate, adapter
                 if (case_index + repeat) % 2 == 0:
                     paired.reverse()
                 for arm, revision in paired:
-                    request = {"schema_version": 1, "cell": cell, "case_id": case["id"], "prompt": case["prompt"],
+                    request = {"schema_version": 1, "cell": arm_cell(cell, arm), "case_id": case["id"], "prompt": case["prompt"],
                                "repeat": repeat, "arm": arm, "source_revision": revision,
                                "suite_sha256": suite_hash, "policy_sha256": policy_hash}
                     proc = subprocess.run(adapter, input=json.dumps(request), text=True, capture_output=True,

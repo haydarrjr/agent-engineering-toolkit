@@ -64,34 +64,77 @@ jobs:
         run: python skills/agent-plugins-author/scripts/reconcile_surfaces.py .
       - name: Reproducible release
         run: python scripts/build_release.py --check-reproducible
+      - name: Check native Claude source parity
+        run: |
+          python scripts/materialize_claude_adapter.py --output dist/claude
+          python scripts/materialize_claude_adapter.py --output dist/claude --check
+      - name: Verify distribution and write checksum
+        if: matrix.python-version == '3.12'
+        run: |
+          cd dist
+          python -m zipfile -t agent-engineering-toolkit-*.zip
+          sha256sum agent-engineering-toolkit-*.zip > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: matrix.python-version == '3.12'
+        with:
+          name: aet-source-${{ github.sha }}
+          if-no-files-found: error
+          path: |
+            dist/agent-engineering-toolkit-*.zip
+            dist/SHA256SUMS
 
-
-  cleanup_non_main_branches:
-    name: cleanup non-main branches
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[cleanup-non-main-branches]')
+  release:
     needs: validate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Delete every non-main branch
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Detect reviewed release request
+        id: request
         shell: bash
         run: |
           set -euo pipefail
-          git ls-remote --heads origin |
-            awk '{sub("refs/heads/", "", $2); print $2}' |
-            while IFS= read -r branch; do
-              if [ "$branch" = "main" ]; then
-                continue
-              fi
-              echo "Deleting branch: $branch"
-              git push origin --delete "$branch"
-            done
-          remaining="$(git ls-remote --heads origin | awk '{sub("refs/heads/", "", $2); print $2}')"
-          if [ "$remaining" != "main" ]; then
-            echo "Expected only main after cleanup; found:"
-            printf '%s\n' "$remaining"
-            exit 1
+          if git diff --quiet HEAD^1 HEAD -- .github/release-version; then
+            exit 0
           fi
-          echo "Branch cleanup verified: main is the only branch."
+          version=$(cat .github/release-version)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$version" = "$(jq -r .version plugin.json)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        if: steps.request.outputs.version != ''
+        with:
+          name: aet-source-${{ github.sha }}
+          path: dist
+      - name: Publish the validated archive at the merged SHA
+        if: steps.request.outputs.version != ''
+        env:
+          VERSION: ${{ steps.request.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          zip="agent-engineering-toolkit-$VERSION.zip"
+          (cd dist && sha256sum --check SHA256SUMS && test -s "$zip")
+          awk -v v="[$VERSION]" '/^## / { if (found) exit; found=($2==v); next } found {print}' CHANGELOG.md > dist/notes.md
+          grep -q '^-' dist/notes.md
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --silent 2>/dev/null; then
+            test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha)" = "$GITHUB_SHA"
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
+          fi
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --verify-tag --title "AET $VERSION" --notes-file dist/notes.md "dist/$zip" dist/SHA256SUMS
+          fi
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha)" = "$GITHUB_SHA"
+          test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = false
+          gh release download "$tag" --dir verified --pattern "$zip" --pattern SHA256SUMS
+          cmp "dist/$zip" "verified/$zip"
+          cmp dist/SHA256SUMS verified/SHA256SUMS
+          cat dist/SHA256SUMS
