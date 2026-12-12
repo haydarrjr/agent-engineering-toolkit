@@ -1,6 +1,6 @@
 {
   "schema": "aet.provenance.imports.v1",
-  "generated_for_release": "1.5.0",
+  "generated_for_release": "1.6.0",
   "imports": [
     {
       "source": "haydarrjr/engineering-agent-toolkit",
@@ -66,9 +66,10 @@
     },
     {
       "publisher": "OpenAI",
-      "purpose": "GPT-6.2 API guidance",
+      "purpose": "GPT-6.3 Astra migration and prompting guidance",
       "url": "https://developers.openai.com/api/docs/guides/latest-model",
-      "vendored": false
+      "vendored": false,
+      "accessed": "2026-12-13"
     },
     {
       "publisher": "OpenAI",
@@ -110,6 +111,41 @@
       "publisher": "Agent Plugins",
       "purpose": "published and observed upstream identities",
       "url": "https://github.com/agentplugins/agent-plugins-spec",
+      "vendored": false
+    },
+    {
+      "publisher": "OpenAI",
+      "purpose": "Codex scoped project instructions",
+      "url": "https://learn.chatgpt.com/docs/agent-configuration/agents-md",
+      "accessed": "2026-12-13",
+      "vendored": false
+    },
+    {
+      "publisher": "OpenAI",
+      "purpose": "Codex subagent inheritance and model selection",
+      "url": "https://learn.chatgpt.com/docs/agent-configuration/subagents",
+      "accessed": "2026-12-13",
+      "vendored": false
+    },
+    {
+      "publisher": "OpenAI",
+      "purpose": "Persistent reasoning compatibility",
+      "url": "https://developers.openai.com/api/docs/guides/persistent-reasoning",
+      "accessed": "2026-12-13",
+      "vendored": false
+    },
+    {
+      "publisher": "OpenAI",
+      "purpose": "Work and Codex speed modes",
+      "url": "https://learn.chatgpt.com/docs/agent-configuration/speed",
+      "accessed": "2026-12-13",
+      "vendored": false
+    },
+    {
+      "publisher": "VS Code",
+      "purpose": "Custom agent frontmatter and host-specific tool names",
+      "url": "https://code.visualstudio.com/docs/agents/reference/custom-agent-file-reference",
+      "accessed": "2026-12-13",
       "vendored": false
     }
   ]

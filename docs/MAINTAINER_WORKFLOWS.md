@@ -21,3 +21,7 @@ Keep public issue triage separate from private vulnerability handling. Never pas
 ## Evidence to track
 
 For ecosystem and maintenance reporting, track only real public signals: stars, forks, contributors, external issues/PRs, release downloads where available, installations where a host exposes them, and maintainer activity such as triage/review/release work. Never manufacture or infer adoption.
+
+## Branch maintenance
+
+The separate manual maintenance workflow accepts one reviewed, merged branch and its exact SHA. Only run from main with explicit confirmation. The job checks ancestry and uses a lease to reject a changed branch. Normal CI and release jobs never delete branches.

@@ -2,6 +2,8 @@
 
 Use Codex native subagents; do not add an MCP server or background runtime for MARGOS.
 
+For an authorized delegation, distinguish the abstract capability class from a model override. The [Codex subagent guide](https://learn.chatgpt.com/docs/agent-configuration/subagents) (checked 2026-12-13) recommends starting with the parent model and effort for GPT-6.3 Astra and GPT-6.2 Sol. Use that as the comparison baseline. Verify custom agent and session defaults. An explicit child model without an effort override can use its own default. Select a cheaper configuration only when supported and justified by the task and evidence. Respect explicit constraints. If no useful delegation is available, work directly.
+
 - `ECONOMY_READ`: prefer a read-focused/explorer child with the lowest sufficient proven capability.
 - `BALANCED_EXEC`: use an execution-focused worker with task-appropriate reasoning.
 - `FRONTIER_REASONING`: use a fresh strongest available reasoning configuration only after escalation.

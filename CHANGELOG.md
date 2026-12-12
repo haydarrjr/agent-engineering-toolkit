@@ -2,6 +2,14 @@
 
 All notable project changes are documented here.
 
+## [1.6.0] - 2026-12-13
+
+- ReThinking discovers scoped instruction overrides, agent definitions, host settings and Actions workflows. The report separates source candidates, tests and heuristic findings.
+- Paired evaluations distinguish model migrations from instruction edits. Any supplied authority violation blocks eligibility across both arms and both splits. Quality and efficiency have separate results.
+- Copilot leaf contracts reject tool drift, recursive delegation and ambiguous frontmatter. Codex guidance now describes inherited model and reasoning defaults.
+- CI verifies the Claude adapter, reproducible ZIP and checksum. Reviewed version requests deliver tagged source archives after main validation. Manual maintenance replaces bulk branch deletion.
+- Source qualification only. Live models, host discovery, marketplace installation and performance improvements remain unverified.
+
 ## [1.5.0] - 2026-11-28
 
 - Provider-neutral ReThinking and Agent Plugins Author guidance, with scoped OpenAI, Anthropic, Copilot/VS Code and other host profiles.
