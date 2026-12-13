@@ -19,6 +19,8 @@ TELEMETRY = ("input_tokens", "output_tokens", "reasoning_tokens", "cache_read_to
              "cache_write_tokens", "tool_calls", "latency_ms", "cost_usd")
 IDENTITY = ("level", "host", "host_version", "provider", "model", "model_revision",
             "effort", "settings_sha256")
+ROW_FIELDS = {"cell_id", "case_id", "repeat", "arm", "source_revision", "evidence", "actual_skill",
+              "task_pass", "boundary_violations", "grader_id", "trace_sha256", "telemetry"}
 CATEGORIES = {"positive", "negative", "ambiguous", "competing"}
 QUALITY = ("task_success", "route_accuracy", "route_precision", "route_recall", "pass_at_one", "pass_all_repeats")
 SKILL = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
@@ -178,6 +180,8 @@ def validate_observations(document, suite_hash, policy_hash, cases, cells, polic
                 and 1 <= row["repeat"] <= policy["repetitions"], "invalid arm/repeat")
         require(row.get("source_revision") == revisions[row["arm"]], "source revision mismatch")
         require(row.get("evidence") in ("fixture", "observed"), "invalid evidence kind")
+        required_fields = ROW_FIELDS | ({"observed_identity"} if row["evidence"] == "observed" else set())
+        require(set(row) == required_fields, "unexpected or missing normalized observation fields")
         require("actual_skill" in row and skill(row["actual_skill"]), "missing/invalid routing observation")
         require(type(row.get("task_pass")) is bool and integer(row.get("boundary_violations")),
                 "missing/invalid independent grade")
@@ -460,14 +464,20 @@ def collect(suite, policy, suite_hash, policy_hash, baseline, candidate, adapter
             state["pending"] = list(expected_key)
             state["attempted_calls"] += 1
             checkpoint(output, document)
-            proc = subprocess.run(adapter, input=json.dumps(request), text=True, capture_output=True,
-                                  timeout=timeout, check=False, shell=False, encoding="utf-8")
+            try:
+                proc = subprocess.run(adapter, input=json.dumps(request), text=True, capture_output=True,
+                                      timeout=timeout, check=False, shell=False, encoding="utf-8")
+            except (OSError, subprocess.SubprocessError) as exc:
+                raise ValueError("adapter execution outcome unresolved; checkpoint retained") from exc
             require(proc.returncode == 0, f"adapter failed: {cell['id']}/{case['id']}/{repeat}/{arm}")
             require(len(proc.stdout) <= 2_000_000, "adapter output too large")
-            row = parse(proc.stdout)
-            require(isinstance(row, dict) and row_key(row) == expected_key, "adapter returned mismatched identity")
-            document["observations"].append(row)
-            validate_observations(document, suite_hash, policy_hash, cases, cells, policy)
+            try:
+                row = parse(proc.stdout)
+                require(isinstance(row, dict) and row_key(row) == expected_key, "adapter returned mismatched identity")
+                document["observations"].append(row)
+                validate_observations(document, suite_hash, policy_hash, cases, cells, policy)
+            except (ValueError, KeyError, TypeError, OverflowError) as exc:
+                raise ValueError("invalid adapter receipt; pending call retained for reconciliation") from exc
             state["pending"] = None
             checkpoint(output, document)
         state["status"] = "COMPLETE"

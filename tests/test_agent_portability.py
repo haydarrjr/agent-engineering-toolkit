@@ -13,6 +13,7 @@ from scripts import refresh_agent_plugins as upstream
 
 ROOT = Path(__file__).resolve().parents[1]
 AUTHOR = ROOT / "skills/agent-plugins-author/scripts"
+SOURCE_MANIFEST = ROOT / "SOURCE-MANIFEST.json" if (ROOT / "SOURCE-MANIFEST.json").is_file() else None
 
 
 def module(name, path):
@@ -32,7 +33,7 @@ class PortabilityContract(unittest.TestCase):
     def test_native_claude_adapter_is_isolated_and_exact(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "claude"
-            result = claude.materialize(ROOT, output)
+            result = claude.materialize(ROOT, output, source_manifest=SOURCE_MANIFEST)
             self.assertEqual(result["status"], "PASS")
             self.assertFalse((output / "plugin.json").exists())
             self.assertFalse((output / "com.github.copilot").exists())
@@ -49,12 +50,12 @@ class PortabilityContract(unittest.TestCase):
                     self.assertEqual(target.replace("disable-model-invocation: true\n", "", 1), source)
                 else:
                     self.assertEqual(target, source)
-            self.assertEqual(claude.materialize(ROOT, output, check=True)["status"], "PASS")
+            self.assertEqual(claude.materialize(ROOT, output, check=True, source_manifest=SOURCE_MANIFEST)["status"], "PASS")
             with self.assertRaisesRegex(ValueError, "overwrite"):
-                claude.materialize(ROOT, output)
+                claude.materialize(ROOT, output, source_manifest=SOURCE_MANIFEST)
             (output / "skills/rethinking/SKILL.md").write_text("drift")
             with self.assertRaisesRegex(ValueError, "drift"):
-                claude.materialize(ROOT, output, check=True)
+                claude.materialize(ROOT, output, check=True, source_manifest=SOURCE_MANIFEST)
 
     def test_native_output_cannot_overwrite_source(self):
         with self.assertRaises(ValueError):
@@ -130,6 +131,7 @@ class PortabilityContract(unittest.TestCase):
             git("init")
             git("config", "user.email", "fixture@example.invalid")
             git("config", "user.name", "Fixture")
+            git("config", "commit.gpgsign", "false")
             (root / "plugin.json").write_bytes(b"{}")
             (root / ".gitignore").write_text("private*\n")
             git("add", ".")
@@ -144,10 +146,29 @@ class PortabilityContract(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "digest mismatch"):
                 package_builder.build(root, output)
 
+    def test_export_manifest_rebuild_and_output_symlink(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "export"
+            root.mkdir()
+            (root / "plugin.json").write_bytes(b"{}")
+            manifest = root / "SOURCE-MANIFEST.json"
+            manifest.write_bytes(package_builder.manifest_bytes("1" * 40, {"plugin.json": b"{}"}))
+            output = Path(directory) / "package.zip"
+            package_builder.build(root, output, manifest)
+            with zipfile.ZipFile(output) as archive:
+                self.assertEqual(archive.read("SOURCE-MANIFEST.json"), manifest.read_bytes())
+            other = Path(directory) / "other.zip"
+            other.symlink_to(output)
+            with self.assertRaisesRegex(ValueError, "symlink"):
+                package_builder.build(root, other, manifest)
+            (root / "plugin.json").write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "digest mismatch"):
+                package_builder.build(root, output, manifest)
+
     def test_native_copilot_adapter_isolated_and_exact(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "copilot"
-            result = claude.materialize(ROOT, output, target="copilot")
+            result = claude.materialize(ROOT, output, source_manifest=SOURCE_MANIFEST, target="copilot")
             self.assertEqual(result["status"], "PASS")
             manifest = json.loads((output / "plugin.json").read_text())
             self.assertNotIn("$schema", manifest)
@@ -159,7 +180,7 @@ class PortabilityContract(unittest.TestCase):
                 actual = (output / "skills" / folder.name / "SKILL.md").read_text()
                 self.assertEqual(actual, source.replace("---\n", "---\ndisable-model-invocation: true\n", 1)
                                  if folder.name in claude.EXPLICIT else source)
-            self.assertEqual(claude.materialize(ROOT, output, check=True, target="copilot")["status"], "PASS")
+            self.assertEqual(claude.materialize(ROOT, output, check=True, source_manifest=SOURCE_MANIFEST, target="copilot")["status"], "PASS")
 
     def test_upstream_lock_separates_published_and_draft(self):
         lock = upstream.parse((ROOT / "provenance/agent-plugins-upstream.json").read_bytes())

@@ -120,6 +120,7 @@ def write_zip(out, sources):
 
 
 def build(root, out, source_manifest=None):
+    require(not out.is_symlink(), "output cannot be a symlink")
     root, out = root.resolve(), out.resolve()
     revision, sources = source_snapshot(root, source_manifest)
     require(not out.is_relative_to(root) or out.is_relative_to(root / "dist"),
@@ -137,7 +138,7 @@ def main():
                         help="explicitly trusted export manifest (verify its provenance first)")
     args = parser.parse_args()
     root = Path(args.root).resolve()
-    out = (root / args.out).resolve()
+    out = root / args.out
     try:
         print(build(root, out, args.source_manifest), out)
     except (ValueError, OSError, KeyError, TypeError) as exc:

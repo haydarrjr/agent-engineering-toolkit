@@ -214,6 +214,11 @@ class EvaluationContract(unittest.TestCase):
         self.assertEqual(result["status"], "UNVERIFIED")
         self.assertEqual(result["promotion"], "NOT_ELIGIBLE")
 
+    def test_raw_adapter_payload_is_rejected(self):
+        self.doc["observations"][0]["raw_trace"] = "private sample value"
+        with self.assertRaisesRegex(ValueError, "normalized observation fields"):
+            self.report()
+
     def test_duplicate_rejected(self):
         self.doc["observations"].append(copy.deepcopy(self.doc["observations"][0]))
         with self.assertRaisesRegex(ValueError, "duplicate"):
