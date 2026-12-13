@@ -28,7 +28,11 @@ for name in sorted(EXPLICIT|IMPLICIT):
 
 c=json.loads((ROOT/'.codex-plugin/plugin.json').read_text(encoding='utf-8'))
 for k in ('name','version','description','homepage','repository','license'): check(p.get(k)==c.get(k),f'codex parity mismatch: {k}')
-check('keywords' not in c,'Codex adapter must not override portable keywords')
+check('keywords' not in c,'Codex adapter must not override portable keywords. For a Marketplace cache use scripts/validate_installation.py')
+check(c.get('skills')=='./skills/', 'source Codex skills path must be canonical')
+check(all(f'AET {version} ' in value for value in (
+    p.get('description',''), c.get('interface',{}).get('shortDescription',''),
+    c.get('interface',{}).get('longDescription',''))), 'plugin description version drift')
 
 py=tomllib.loads((ROOT/'pyproject.toml').read_text(encoding='utf-8'))
 check(py.get('project',{}).get('version')==version,'pyproject version mismatch')

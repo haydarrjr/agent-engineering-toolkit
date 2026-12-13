@@ -115,6 +115,19 @@ The Copilot adapter exposes hidden `margos-*` leaf agents with `model: auto`; th
 
 Use the repository as an Agent Plugins source or marketplace in a compatible host. Codex-specific MARGOS guidance uses native subagents and host-reported child model/reasoning controls when available. Installation, discovery, authentication, child execution, and exact model selection remain separate runtime evidence from source validation.
 
+#### Check an installed copy
+
+AET 1.6.2 includes a read-only check for all five skill entry points, their invocation prompts and their activation policies. From a trusted AET checkout or extracted release, run the following commands with your own paths.
+
+~~~bash
+python scripts/validate_installation.py /path/to/installed-aet --expected-version 1.6.2
+python scripts/validate_installation.py /path/to/installed-aet --reference /path/to/verified-release
+~~~
+
+The second command also checks the two manifests and every shipped skill file against an independently checksum-verified release of the same version. Only the observed Codex keyword mirror and trailing slash normalization are allowed. Python bytecode caches are excluded. Neither command invokes a model or tests the host UI.
+
+Use the installation check for Marketplace copies. The repository test suite, package builder and native adapter generators require the original Git checkout or a verified release with its source manifest. A cache may lack that manifest and contain host-normalized metadata. Do not reconstruct a trusted manifest from the cache.
+
 ## Local validation
 
 AET has no required third-party Python dependency for source validation.

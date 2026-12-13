@@ -1,7 +1,7 @@
 {
   "name": "agent-engineering-toolkit",
-  "version": "1.6.1",
-  "description": "Open-source engineering skills for repository work, Python, host-native MARGOS orchestration, ReThinking audits, and Agent Plugins authoring.",
+  "version": "1.6.2",
+  "description": "AET 1.6.2 offers repository and Python engineering, MARGOS orchestration, ReThinking audits, plugin authoring and installation checks.",
   "author": {
     "name": "Önder Türkan"
   },
@@ -11,8 +11,8 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "Agent Engineering Toolkit",
-    "shortDescription": "Skills-first engineering toolkit with host-native MARGOS orchestration.",
-    "longDescription": "Portable engineering skills for cross-language and Python repository work plus explicit host-native MARGOS orchestration, ReThinking instruction audits, and Agent Plugins authoring.",
+    "shortDescription": "AET 1.6.2 with five engineering skills and installation checks.",
+    "longDescription": "AET 1.6.2 supports repository and Python engineering. Request MARGOS orchestration, ReThinking audits or Agent Plugins Author explicitly. Check all five installed skills against a verified release.",
     "developerName": "Önder Türkan",
     "category": "Productivity",
     "capabilities": [],
