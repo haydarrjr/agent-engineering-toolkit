@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "repository": "agentplugins/agent-plugins-spec",
-  "observed_at": "2026-11-28",
+  "observed_at": "2026-12-13",
   "adopted": {
     "version": "1.0.0",
     "status": "PUBLISHED",
@@ -14,8 +14,8 @@
     }
   },
   "observed": {
-    "commit": "6395e8906b30e2f333b792bfaa981d790993d56f",
-    "tree": "97857628d0b73a3a77bd82bf4090e140184957a4",
+    "commit": "a22c4937fb463d79e4a9d361580aa56d2116a631",
+    "tree": "239f534bc7f25bce3b8dd477f1a24afc56ebaf9b",
     "versions": [
       {
         "version": "1.0.0",
@@ -27,13 +27,13 @@
       }
     ],
     "blobs": {
-      "schemas/1.0.0/plugin.schema.json": "8fed0e1fe45d0464aee880d3fbab228b71ecfc1e",
       "schemas/1.0.0/mcp.schema.json": "a9139a4259b932c60b5351c8d9da6a5c60c97646",
+      "schemas/1.0.0/plugin.schema.json": "8fed0e1fe45d0464aee880d3fbab228b71ecfc1e",
+      "schemas/1.1.0/hooks.schema.json": "218b4a61c958b3b257c15211aab3a8ded69ed0b8",
+      "schemas/1.1.0/mcp.schema.json": "07314d90e417d6166cf4bd044d34682641aeed15",
+      "schemas/1.1.0/plugin.schema.json": "99136a117319ce72560a915a0e88bc6fe2635574",
       "spec/1.0.0.md": "c95263bd61fc16608390006bc461e964ce21cd12",
-      "schemas/1.1.0/plugin.schema.json": "bb98a42be752d45d228f9a7d5c40ead2e87a4c4a",
-      "schemas/1.1.0/mcp.schema.json": "d5ce9aa397ed36031a1fed61f2d5aa948a953ad2",
-      "schemas/1.1.0/hooks.schema.json": "80a4df81d8e3d318a371f43c3515c8d28a04e0a2",
-      "spec/1.1.0.md": "bad53616d094b6ec328371f811b21fb10659e32f"
+      "spec/1.1.0.md": "a4639b95501d7e3212dfec06c687c96ecc8464c5"
     }
   },
   "site": {

@@ -1,6 +1,6 @@
 ---
 name: margos-worker
-description: Scoped implementation worker for ordinary code changes delegated by MARGOS.
+description: "Scoped implementation worker for ordinary code changes delegated by MARGOS."
 model: auto
 tools: [read, search, edit, execute]
 user-invocable: false

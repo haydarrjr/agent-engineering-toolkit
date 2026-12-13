@@ -17,25 +17,31 @@ SIGNALS = [
 
 def classify(path):
     name = path.name
-    if name in {"AGENTS.md", "AGENTS.override.md", "CLAUDE.md", "copilot-instructions.md"} or name.endswith(".instructions.md"):
+    parts = path.parts
+    # Fixture names may intentionally imitate host files; never treat them as live policy.
+    if {"tests", "fixtures"} & set(parts):
+        return "tests"
+    if (name in {"AGENTS.md", "AGENTS.override.md", "CLAUDE.md", "CLAUDE.local.md",
+                 "copilot-instructions.md"} or name.endswith(".instructions.md") or
+            path.suffix == ".md" and parts[:2] in {(".claude", "rules"), ("com.github.copilot", "rules")}):
         return "instructions"
-    if path.match(".github/workflows/*.yml") or path.match(".github/workflows/*.yaml"):
+    if parts[:2] == (".github", "workflows") and len(parts) == 3 and path.suffix in {".yml", ".yaml"}:
         return "workflows"
     if path.match(".codex/agents/*.toml") or name.endswith(".agent.md") or path.match(".claude/agents/*.md"):
         return "agents"
-    if path.match(".codex/config.toml") or path.match(".claude/settings.json") or path.match(".claude/settings.local.json"):
+    if (path.as_posix() in {".codex/config.toml", ".claude/settings.json", ".claude/settings.local.json",
+                            ".github/copilot/settings.json", ".vscode/settings.json", ".vscode/mcp.json"} or
+            name.endswith(".code-workspace") or path.as_posix() in {".mcp.json", "mcp.json", "hooks.json"}):
         return "configuration"
     if name in {"plugin.json", "marketplace.json", "openai.yaml"}:
         return "metadata"
-    if "tests" in path.parts or "fixtures" in path.parts:
-        return "tests" if path.suffix in {".py", ".md"} else None
     if name == "SKILL.md":
         return "skills"
-    if path.suffix == ".py" and "scripts" in path.parts:
+    if path.suffix == ".py" and "scripts" in parts:
         return "scripts"
     if name.endswith(".prompt.md"):
         return "prompts"
-    if name == "CONTRIBUTING.md" or path.suffix == ".md" and {"skills", "docs", ".github", ".claude"} & set(path.parts):
+    if name == "CONTRIBUTING.md" or path.suffix == ".md" and {"skills", "docs", ".github", ".claude"} & set(parts):
         return "references"
     return None
 
@@ -51,6 +57,8 @@ def inventory(root, scope="."):
         paths = [root / p for p in proc.stdout.decode("utf-8").split("\0") if p]
         mode = "tracked"
     except (OSError, subprocess.CalledProcessError, UnicodeError):
+        if (root / ".git").exists() or (root / ".git").is_symlink():
+            raise ValueError("tracked inventory unavailable for Git root; refusing silent archive fallback")
         paths = root.rglob("*")
         mode = "archive_fallback"
     files, findings, nonempty = [], [], set()
