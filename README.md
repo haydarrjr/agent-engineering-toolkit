@@ -109,7 +109,7 @@ copilot plugin marketplace add haydarrjr/agent-engineering-toolkit
 copilot plugin install agent-engineering-toolkit@agent-engineering-toolkit
 ```
 
-The Copilot adapter exposes hidden `margos-*` leaf agents with `model: auto`; the host/account decides the exact available provider/model.
+The Copilot adapter exposes hidden `margos-*` leaf agents with `model: auto`; the host/account decides the exact available provider/model. The strict portable marketplace does not guarantee manual-only skill activation. For the isolated native Copilot adapter, see [portability](docs/PORTABILITY.md).
 
 ### ChatGPT / Codex-compatible hosts
 
@@ -157,4 +157,4 @@ Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
 ## Provider-neutral evaluation and Claude Code
 
-AET 1.6 separates same-source model comparisons from same-model instruction changes and keeps Agent Plugins 1.0 as the portable contract. ReThinking and Agent Plugins Author support distinct OpenAI, Anthropic, Copilot/VS Code and other host profiles. Claude models in Copilot and native Claude Code are separate evaluation cells. See [agent evaluation](docs/AGENT_EVALUATION.md), [upstream policy](docs/AGENT_PLUGIN_UPSTREAM.md) and [portability](docs/PORTABILITY.md). Source CI does not claim live model compatibility.
+AET 1.6.1 adds durable evaluation checkpoints, absolute quality floors, verified-snapshot packaging and an optional native Copilot adapter. AET 1.6 separates same-source model comparisons from same-model instruction changes and keeps Agent Plugins 1.0 as the portable contract. ReThinking and Agent Plugins Author support distinct OpenAI, Anthropic, Copilot/VS Code and other host profiles. Claude models in Copilot and native Claude Code are separate evaluation cells. See [agent evaluation](docs/AGENT_EVALUATION.md), [upstream policy](docs/AGENT_PLUGIN_UPSTREAM.md) and [portability](docs/PORTABILITY.md). Source CI does not claim live model compatibility.
