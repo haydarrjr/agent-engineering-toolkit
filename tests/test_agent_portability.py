@@ -1,4 +1,6 @@
 import importlib.util
+import hashlib
+import subprocess
 import json
 import tempfile
 import unittest
@@ -103,12 +105,61 @@ class PortabilityContract(unittest.TestCase):
             (root / ".agent-evaluation").mkdir()
             (root / ".agent-evaluation/receipts.json").write_text("private")
             output = Path(directory) / "test.zip"
+            (root / "private-observations.json").write_text("private")
+            (root / "private.db").write_text("private")
+            (root / ".vscode").mkdir()
+            (root / ".vscode/settings.json").write_text("private")
+            with self.assertRaisesRegex(ValueError, "Git"):
+                package_builder.build(root, output)
+            manifest = Path(directory) / "manifest.json"
+            manifest.write_bytes(package_builder.manifest_bytes(None, {"plugin.json": b"{}"}))
+            package_builder.build(root, output, manifest)
+            with zipfile.ZipFile(output) as archive:
+                self.assertEqual(archive.namelist(), ["SOURCE-MANIFEST.json", "plugin.json"])
+            (root / "plugin.json").unlink()
+            (root / "plugin.json").symlink_to(output)
+            with self.assertRaisesRegex(ValueError, "unsafe"):
+                package_builder.build(root, output, manifest)
+
+    def test_git_snapshot_excludes_untracked_and_rejects_dirty_tracked(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "source"
+            root.mkdir()
+            def git(*args):
+                subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
+            git("init")
+            git("config", "user.email", "fixture@example.invalid")
+            git("config", "user.name", "Fixture")
+            (root / "plugin.json").write_bytes(b"{}")
+            (root / ".gitignore").write_text("private*\n")
+            git("add", ".")
+            git("commit", "-m", "fixture")
+            (root / "private-observations.json").write_text("private")
+            (root / "untracked.txt").write_text("private")
+            output = Path(directory) / "test.zip"
             package_builder.build(root, output)
             with zipfile.ZipFile(output) as archive:
-                self.assertEqual(archive.namelist(), ["plugin.json"])
-            (root / "bad-link").symlink_to(output)
-            with self.assertRaisesRegex(ValueError, "unsafe"):
+                self.assertEqual(set(archive.namelist()), {"SOURCE-MANIFEST.json", ".gitignore", "plugin.json"})
+            (root / "plugin.json").write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "digest mismatch"):
                 package_builder.build(root, output)
+
+    def test_native_copilot_adapter_isolated_and_exact(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "copilot"
+            result = claude.materialize(ROOT, output, target="copilot")
+            self.assertEqual(result["status"], "PASS")
+            manifest = json.loads((output / "plugin.json").read_text())
+            self.assertNotIn("$schema", manifest)
+            self.assertEqual(manifest["version"], json.loads((ROOT / "plugin.json").read_text())["version"])
+            for source in (ROOT / "com.github.copilot/agents").glob("*.agent.md"):
+                self.assertEqual(source.read_bytes(), (output / "agents" / source.name).read_bytes())
+            for folder in (ROOT / "skills").iterdir():
+                source = (folder / "SKILL.md").read_text()
+                actual = (output / "skills" / folder.name / "SKILL.md").read_text()
+                self.assertEqual(actual, source.replace("---\n", "---\ndisable-model-invocation: true\n", 1)
+                                 if folder.name in claude.EXPLICIT else source)
+            self.assertEqual(claude.materialize(ROOT, output, check=True, target="copilot")["status"], "PASS")
 
     def test_upstream_lock_separates_published_and_draft(self):
         lock = upstream.parse((ROOT / "provenance/agent-plugins-upstream.json").read_bytes())
