@@ -1,6 +1,6 @@
 ---
 name: margos-critic
-description: Fresh-context falsification for ambiguous, high-impact, or verification-failed work delegated by MARGOS.
+description: "Fresh-context falsification for ambiguous, high-impact, or verification-failed work delegated by MARGOS."
 model: auto
 tools: [read, search, web/fetch]
 user-invocable: false

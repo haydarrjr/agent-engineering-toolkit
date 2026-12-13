@@ -2,6 +2,15 @@
 
 All notable project changes are documented here.
 
+## [1.6.1] - 2026-12-13
+
+- Distribution uses hash-verified committed files only; exported or standalone trees require an explicitly trusted file manifest. The release includes a source manifest for verified rebuilding.
+- Evaluation persists normalized receipts and in-flight call identity before/after each dispatch. Resume binds the original experiment and call budget; unresolved effects need independent reconciliation, never automatic replay.
+- Observed evaluation policies require preregistered absolute quality floors as well as relative non-regression, authority and comparable efficiency.
+- ReThinking inventory separates fixtures before host classification and covers scoped Claude rules and Copilot/VS Code configuration without disclosing configuration content.
+- A generated native Copilot adapter adds manual-invocation flags to explicit-only skills; the strict portable marketplace remains unchanged. Leaf validation parses a conservative YAML subset before checking the role allowlist.
+- Updated upstream 1.1.0 draft observation without changing the published 1.0.0 production contract. Source-only qualification; real model and host behavior remain unverified.
+
 ## [1.6.0] - 2026-12-13
 
 - ReThinking discovers scoped instruction overrides, agent definitions, host settings and Actions workflows. The report separates source candidates, tests and heuristic findings.

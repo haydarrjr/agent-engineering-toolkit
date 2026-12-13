@@ -1,6 +1,6 @@
 ---
 name: margos-scout
-description: Fast read-only repository mapping and bounded research delegated by MARGOS.
+description: "Fast read-only repository mapping and bounded research delegated by MARGOS."
 model: auto
 tools: [read, search, web/fetch]
 user-invocable: false

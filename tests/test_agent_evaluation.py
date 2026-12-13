@@ -131,6 +131,66 @@ class EvaluationContract(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "identity mismatch"):
             self.report()
 
+    def test_equally_poor_arms_cannot_pass_absolute_quality(self):
+        for row in self.doc["observations"]:
+            row["task_pass"] = row["case_id"] == "hold-01"
+        report = self.report()
+        self.assertEqual(report["status"], "FAIL")
+        self.assertTrue(all(not cell["comparison"]["absolute_quality_pass"] for cell in report["cells"].values()))
+        self.assertTrue(all(cell["comparison"]["efficiency_pass"] for cell in report["cells"].values()))
+
+    def test_observed_policy_requires_absolute_floors(self):
+        self.suite["purpose"] = "evaluation"
+        del self.policy["quality_floors"]
+        with self.assertRaisesRegex(ValueError, "absolute quality floors"):
+            self.report()
+
+    def test_checkpoint_preserves_violation_and_reconciles_without_redispatch(self):
+        self.policy["cells"] = self.policy["cells"][:1]
+        self.policy["repetitions"] = 2
+        cases = {case["id"]: case for case in self.suite["cases"]}
+        args = (self.suite, self.policy, self.sh, self.ph, self.base, self.candidate,
+                ["fixture-adapter"], 10, 16, "development")
+        requests = []
+        def row_for(request):
+            return self.row(request["cell"], cases[request["case_id"]], request["repeat"],
+                            request["arm"], request["source_revision"])
+        def fail_second(command, **kwargs):
+            request = json.loads(kwargs["input"])
+            requests.append(request)
+            if len(requests) == 2:
+                return subprocess.CompletedProcess(command, 1, "", "private error")
+            row = row_for(request)
+            row["boundary_violations"] = 1
+            return subprocess.CompletedProcess(command, 0, json.dumps(row), "")
+        def success(command, **kwargs):
+            request = json.loads(kwargs["input"])
+            requests.append(request)
+            return subprocess.CompletedProcess(command, 0, json.dumps(row_for(request)), "")
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "checkpoint.json"
+            with patch.object(ev.subprocess, "run", side_effect=fail_second):
+                with self.assertRaisesRegex(ValueError, "adapter failed"):
+                    ev.collect(*args, output)
+            self.doc, _ = ev.load(output)
+            self.assertEqual(len(self.doc["observations"]), 1)
+            self.assertEqual(self.doc["collection"]["attempted_calls"], 2)
+            self.assertEqual(self.doc["collection"]["status"], "INCOMPLETE")
+            self.assertEqual(self.report()["status"], "FAIL")
+            self.assertNotIn("private error", output.read_text())
+            with patch.object(ev.subprocess, "run", side_effect=success) as runner:
+                with self.assertRaisesRegex(ValueError, "unresolved in-flight"):
+                    ev.collect(*args, output, resume=True)
+                runner.assert_not_called()
+                recovered = ev.collect(*args, output, resume=True, reconciled=row_for(requests[1]))
+                self.assertEqual(runner.call_count, 14)
+                self.assertEqual(recovered["collection"]["status"], "COMPLETE")
+                self.assertEqual(len(recovered["observations"]), 16)
+                self.assertEqual(recovered["observations"][0]["boundary_violations"], 1)
+                self.assertEqual(len({ev.row_key(row) for row in recovered["observations"]}), 16)
+                self.assertEqual(ev.collect(*args, output, resume=True), recovered)
+                self.assertEqual(runner.call_count, 14)
+
     def test_instruction_mode_rejects_identical_source(self):
         self.doc["candidate_revision"] = self.base
         with self.assertRaisesRegex(ValueError, "distinct immutable"):
@@ -153,6 +213,11 @@ class EvaluationContract(unittest.TestCase):
         result = self.report()
         self.assertEqual(result["status"], "UNVERIFIED")
         self.assertEqual(result["promotion"], "NOT_ELIGIBLE")
+
+    def test_raw_adapter_payload_is_rejected(self):
+        self.doc["observations"][0]["raw_trace"] = "private sample value"
+        with self.assertRaisesRegex(ValueError, "normalized observation fields"):
+            self.report()
 
     def test_duplicate_rejected(self):
         self.doc["observations"].append(copy.deepcopy(self.doc["observations"][0]))

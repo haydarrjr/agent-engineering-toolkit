@@ -1,4 +1,5 @@
 import json
+import re
 import unittest
 from pathlib import Path
 from scripts.leaf_contract import validate_leaf
@@ -62,6 +63,16 @@ class MargosHostAdapterTests(unittest.TestCase):
             for override in ("tools: [edit]", "model: any", "hooks: {}", "agents: [worker]", "<<: *defaults"):
                 with self.subTest(override=override), self.assertRaises(ValueError):
                     validate_leaf(role, source.replace("model: auto", "model: auto\n" + override))
+
+    def test_leaf_requires_valid_quoted_yaml_before_tool_policy(self):
+        source = (COPILOT / "margos-scout.agent.md").read_text(encoding="utf-8")
+        for bad in ("plain: invalid", '"unterminated', '"safe" # comment', '"bad\\q"',
+                    "[list]", "false", '"bad\\u0000"'):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                validate_leaf("margos-scout", re.sub(r"^description: .+$", lambda _: "description: " + bad,
+                                                      source, flags=re.M))
+        validate_leaf("margos-scout", re.sub(r"^description: .+$", lambda _: 'description: "Scout: bounded"',
+                                             source, flags=re.M))
 
     def test_no_mcp_runtime_is_added(self):
         self.assertFalse((ROOT/'mcp.json').exists())

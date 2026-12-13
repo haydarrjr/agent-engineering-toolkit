@@ -1,6 +1,6 @@
 ---
 name: margos-verifier
-description: Independent verification of a delegated change or claim without production-code edits.
+description: "Independent verification of a delegated change or claim without production-code edits."
 model: auto
 tools: [read, search, execute]
 user-invocable: false

@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
-"""Generate a native Claude Code package without changing the portable source."""
+"""Generate a native Claude Code or Copilot package from verified portable sources."""
 from __future__ import annotations
 
 import argparse
 import json
+import importlib.util
 import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EXPLICIT = {"margos", "rethinking", "agent-plugins-author"}
-SKIP = {"__pycache__", ".git", ".venv", ".agent-evaluation", "dist", "build"}
+BUILDER = ROOT / "skills/agent-plugins-author/scripts/build_package.py"
+spec = importlib.util.spec_from_file_location("aet_package_builder", BUILDER)
+package_builder = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(package_builder)
 
 
 def ensure(condition, message):
@@ -17,29 +21,22 @@ def ensure(condition, message):
         raise ValueError(message)
 
 
-def source_files(root, directory):
-    folder = root / directory
-    ensure(folder.is_dir() and not folder.is_symlink(), f"missing/unsafe source directory: {directory}")
-    for path in sorted(folder.rglob("*")):
-        rel = path.relative_to(root)
-        if any(p in SKIP for p in rel.parts):
-            continue
-        ensure(not path.is_symlink() and path.resolve().is_relative_to(root), f"unsafe path: {rel}")
-        if path.is_file():
-            ensure(not (path.name == ".env" or path.name.startswith(".env.") or path.suffix.lower() in {".pem", ".key", ".p12", ".pfx"}), f"sensitive source path: {rel}")
-            yield rel, path.read_bytes()
-
-
-def expected_package(root):
+def expected_package(root, source_manifest=None, target="claude"):
     root = root.resolve()
-    portable = json.loads((root / "plugin.json").read_text(encoding="utf-8"))
+    ensure(target in {"claude", "copilot"}, "unsupported adapter target")
+    _, snapshot = package_builder.source_snapshot(root, source_manifest)
+    portable = json.loads(snapshot["plugin.json"])
     ensure(portable.get("$schema") == "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
            "unexpected portable schema")
     native = {k: portable[k] for k in ("name", "version", "description", "author", "homepage", "repository", "license")
               if k in portable}
-    files = {Path(".claude-plugin/plugin.json"): (json.dumps(native, indent=2, ensure_ascii=False) + "\n").encode("utf-8")}
+    manifest_path = ".claude-plugin/plugin.json" if target == "claude" else "plugin.json"
+    files = {Path(manifest_path): (json.dumps(native, indent=2, ensure_ascii=False) + "\n").encode("utf-8")}
     found = set()
-    for rel, data in source_files(root, "skills"):
+    for name, data in snapshot.items():
+        rel = Path(name)
+        if rel.parts[0] != "skills":
+            continue
         if rel.parts[-2:] == ("agents", "openai.yaml"):
             continue
         if len(rel.parts) == 3 and rel.name == "SKILL.md":
@@ -54,24 +51,25 @@ def expected_package(root):
         files[rel] = data
     ensure(EXPLICIT <= found, "missing explicit-only skill")
     # Preserve the full-package evaluation helpers and reference/fixture context.
-    for directory in ("scripts", "docs", "provenance", "tests/fixtures"):
-        for rel, data in source_files(root, directory):
-            files[rel] = data
-    for name in ("LICENSE", "NOTICE", "README.md", "CHANGELOG.md"):
-        path = root / name
-        ensure(path.is_file() and not path.is_symlink(), f"missing/unsafe {name}")
-        files[Path(name)] = path.read_bytes()
+    for name, data in snapshot.items():
+        if name.startswith(("scripts/", "docs/", "provenance/", "tests/fixtures/")) or name in (
+                "LICENSE", "NOTICE", "README.md", "CHANGELOG.md"):
+            files[Path(name)] = data
+        if target == "copilot" and name.startswith("com.github.copilot/agents/"):
+            files[Path(name.removeprefix("com.github.copilot/"))] = data
+    if target == "copilot":
+        ensure(len([p for p in files if p.parts[0] == "agents"]) == 4, "missing Copilot leaf agents")
     return files
 
 
-def materialize(root, output, check=False):
+def materialize(root, output, check=False, source_manifest=None, target="claude"):
     root = root.resolve()
     ensure(not output.is_symlink(), "output cannot be a symlink")
     output = output.resolve()
     ensure(output != root and not root.is_relative_to(output), "output must not contain source")
     ensure(not output.is_relative_to(root) or output.is_relative_to(root / "dist"),
            "in-repository output must be under dist/")
-    expected = expected_package(root)
+    expected = expected_package(root, source_manifest, target)
     if check:
         ensure(output.is_dir(), "adapter output missing")
         actual = {}
@@ -89,7 +87,7 @@ def materialize(root, output, check=False):
             with path.open("xb") as stream:
                 stream.write(data)
     return {"status": "PASS", "files": len(expected), "explicit_only": sorted(EXPLICIT),
-            "evidence_boundary": "generated source parity only; Claude host validation/discovery/runtime NOT_RUN"}
+            "target": target, "evidence_boundary": "generated source parity only; host validation/discovery/runtime NOT_RUN"}
 
 
 def main():
@@ -97,9 +95,11 @@ def main():
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--target", choices=("claude", "copilot"), default="claude")
+    parser.add_argument("--source-manifest", type=Path)
     args = parser.parse_args()
     try:
-        print(json.dumps(materialize(args.root, args.output, args.check), indent=2))
+        print(json.dumps(materialize(args.root, args.output, args.check, args.source_manifest, args.target), indent=2))
         return 0
     except (OSError, ValueError, KeyError) as exc:
         print(json.dumps({"status": "FAIL", "error": str(exc)}))

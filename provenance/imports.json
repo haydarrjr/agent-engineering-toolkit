@@ -1,6 +1,6 @@
 {
   "schema": "aet.provenance.imports.v1",
-  "generated_for_release": "1.6.0",
+  "generated_for_release": "1.6.1",
   "imports": [
     {
       "source": "haydarrjr/engineering-agent-toolkit",
@@ -145,6 +145,27 @@
       "publisher": "VS Code",
       "purpose": "Custom agent frontmatter and host-specific tool names",
       "url": "https://code.visualstudio.com/docs/agents/reference/custom-agent-file-reference",
+      "accessed": "2026-12-13",
+      "vendored": false
+    },
+    {
+      "publisher": "VS Code",
+      "purpose": "Agent Skills native manual invocation and selected-harness discovery",
+      "url": "https://code.visualstudio.com/docs/agents/reference/agent-skills-reference",
+      "accessed": "2026-12-13",
+      "vendored": false
+    },
+    {
+      "publisher": "GitHub",
+      "purpose": "Copilot CLI native skill activation controls",
+      "url": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference",
+      "accessed": "2026-12-13",
+      "vendored": false
+    },
+    {
+      "publisher": "VS Code",
+      "purpose": "Native instruction paths and scope for distinct harnesses",
+      "url": "https://code.visualstudio.com/docs/agents/reference/custom-instructions-reference",
       "accessed": "2026-12-13",
       "vendored": false
     }

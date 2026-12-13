@@ -68,6 +68,10 @@ jobs:
         run: |
           python scripts/materialize_claude_adapter.py --output dist/claude
           python scripts/materialize_claude_adapter.py --output dist/claude --check
+      - name: Check native Copilot source parity
+        run: |
+          python scripts/materialize_claude_adapter.py --target copilot --output dist/copilot
+          python scripts/materialize_claude_adapter.py --target copilot --output dist/copilot --check
       - name: Verify distribution and write checksum
         if: matrix.python-version == '3.12'
         run: |

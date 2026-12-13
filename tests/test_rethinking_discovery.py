@@ -54,3 +54,20 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(report["findings"], [{"path": "AGENTS.md", "signal": "blanket-reading"}])
         self.assertEqual(report["by_kind"]["tests"], ["tests/test.py"])
         self.assertNotIn(".agent-evaluation/AGENTS.md", report["instruction_files"])
+
+    def test_fixture_precedence_and_host_scoped_rules(self):
+        fixtures = ["tests/fixtures/example/AGENTS.md", "tests/fixtures/example/.github/workflows/ci.yml",
+                    "tests/fixtures/example/.claude/rules/rule.md", "fixtures/plugin.json"]
+        rules = [".claude/rules/backend.md", ".claude/rules/deep/api.md",
+                 "com.github.copilot/rules/review.md", "CLAUDE.local.md"]
+        settings = [".vscode/settings.json", ".github/copilot/settings.json", "workspace.code-workspace",
+                    ".vscode/mcp.json"]
+        self.create({**dict.fromkeys(fixtures, "read all docs"), **dict.fromkeys(rules, "scoped rule"),
+                     **dict.fromkeys(settings, "private sample value")})
+        report = inventory(self.root)
+        self.assertCountEqual(report["by_kind"]["tests"], fixtures)
+        self.assertCountEqual(report["by_kind"]["instructions"], rules)
+        self.assertCountEqual(report["by_kind"]["configuration"], settings)
+        self.assertEqual(report["findings"], [])
+        self.assertNotIn("private sample value", json.dumps(report))
+        self.assertEqual(report["codex_project_candidates"], [])
