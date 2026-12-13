@@ -64,6 +64,10 @@ jobs:
         run: python skills/agent-plugins-author/scripts/reconcile_surfaces.py .
       - name: Reproducible release
         run: python scripts/build_release.py --check-reproducible
+      - name: Compare five installed skill entry points and files with the built release
+        run: |
+          python -m zipfile -e dist/agent-engineering-toolkit-*.zip "$RUNNER_TEMP/aet-reference"
+          python scripts/validate_installation.py . --reference "$RUNNER_TEMP/aet-reference" --expected-version "$(jq -r .version plugin.json)"
       - name: Check native Claude source parity
         run: |
           python scripts/materialize_claude_adapter.py --output dist/claude

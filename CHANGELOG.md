@@ -2,6 +2,13 @@
 
 All notable project changes are documented here.
 
+## [1.6.2] - 2026-12-13
+
+- Added a separate installation check for the five skill entry points and their invocation policies. An optional verified release comparison checks every shipped skill file.
+- Accept a mirrored portable keyword list and either observed skills path spelling in the installed Codex manifest. Source validation and verified builds retain their strict contracts.
+- Added Marketplace regression tests and versioned plugin descriptions. The two implicit and three explicit activation policies are unchanged.
+- CI tests a simulated installation. Live host invocation and model execution remain separate checks.
+
 ## [1.6.1] - 2026-12-13
 
 - Distribution uses hash-verified committed files only; exported or standalone trees require an explicitly trusted file manifest. The release includes a source manifest for verified rebuilding.
