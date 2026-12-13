@@ -10,7 +10,14 @@ AET targets portable Agent Plugins 1.0 for the canonical plugin surface. The roo
 
 GitHub Copilot consumes the portable Agent Plugins package plus optional client-specific components under `com.github.copilot/`. AET ships only four bounded MARGOS leaf agents under `com.github.copilot/agents/`, each with host-owned `model: auto` binding and no recursive agent tool.
 
-The Copilot marketplace lives at `.github/plugin/marketplace.json` and keeps strict Agent Plugins 1.0 validation enabled.
+The Copilot marketplace lives at `.github/plugin/marketplace.json` and keeps strict Agent Plugins 1.0 validation enabled. Portable explicit-only descriptions are not native invocation guarantees. For a native Copilot-format alternative with manual-only flags (documented by [VS Code](https://code.visualstudio.com/docs/agents/reference/agent-skills-reference) and [Copilot CLI](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference)), generate and check a separate package:
+
+```sh
+python scripts/materialize_claude_adapter.py --target copilot --output dist/copilot
+python scripts/materialize_claude_adapter.py --target copilot --output dist/copilot --check
+```
+
+Use the client's supported local-plugin installation flow only when authorized. Do not install it alongside the portable package with the same name; project/personal overrides may take precedence. The portable marketplace is unchanged. Actual manual invocation and negative-routing behavior remain unverified. Leaf agent frontmatter uses a restricted YAML subset (JSON-quoted description, exact scalar and flow-list forms); arbitrary YAML is not accepted by the leaf validator.
 
 ## Claude Code and other model providers
 
@@ -22,7 +29,7 @@ claude plugin validate dist/claude-code
 claude --plugin-dir dist/claude-code
 ```
 
-Generation is source-only and does not install or run a client. The generated native skill roots enforce explicit-only invocation via Claude's documented field, without changing portable sources. Other hosts can consume the portable skills where supported. Determine effective model and tool permissions from actual host readback, not from provider name. See [evaluation](AGENT_EVALUATION.md) and [upstream](AGENT_PLUGIN_UPSTREAM.md).
+Both generators read hash-verified committed sources. For an exported release verify SHA256SUMS first, then pass --source-manifest SOURCE-MANIFEST.json. Generation is source-only and does not install or run a client. The generated native skill roots enforce explicit-only invocation via Claude's documented field, without changing portable sources. Other hosts can consume the portable skills where supported. Determine effective model and tool permissions from actual host readback, not from provider name. See [evaluation](AGENT_EVALUATION.md) and [upstream](AGENT_PLUGIN_UPSTREAM.md).
 
 ## Evidence boundary
 
