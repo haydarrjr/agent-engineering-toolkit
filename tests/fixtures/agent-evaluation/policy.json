@@ -91,5 +91,13 @@
       "effort": "fixture-effort",
       "settings_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     }
-  ]
+  ],
+  "quality_floors": {
+    "task_success": 0.8,
+    "route_accuracy": 0.8,
+    "route_precision": 0.8,
+    "route_recall": 0.8,
+    "pass_at_one": 0.8,
+    "pass_all_repeats": 0.7
+  }
 }

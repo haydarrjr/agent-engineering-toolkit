@@ -6,9 +6,11 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import re
 import statistics
 import subprocess
+import tempfile
 from collections import Counter
 from pathlib import Path
 
@@ -18,6 +20,7 @@ TELEMETRY = ("input_tokens", "output_tokens", "reasoning_tokens", "cache_read_to
 IDENTITY = ("level", "host", "host_version", "provider", "model", "model_revision",
             "effort", "settings_sha256")
 CATEGORIES = {"positive", "negative", "ambiguous", "competing"}
+QUALITY = ("task_success", "route_accuracy", "route_precision", "route_recall", "pass_at_one", "pass_all_repeats")
 SKILL = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 HEX = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
 SHA256 = re.compile(r"[0-9a-f]{64}")
@@ -117,6 +120,11 @@ def validate_suite(suite, policy):
         require(nonnegative(policy.get(key)) and policy[key] <= 1, f"invalid threshold {key}")
     require(policy["min_efficiency_improvement"] > 0, "material improvement must be positive")
     require(type(policy.get("per_case_nonregression")) is bool, "missing per-case policy")
+    floors = policy.get("quality_floors")
+    if floors is not None or suite["purpose"] == "evaluation":
+        require(isinstance(floors, dict) and set(floors) == set(QUALITY) and
+                all(nonnegative(v) and 0 < v <= 1 for v in floors.values()),
+                "observed evaluation requires explicit positive absolute quality floors")
     required = policy.get("required_telemetry")
     require(isinstance(required, list) and all(x in TELEMETRY for x in required)
             and len(required) == len(set(required)) and {"latency_ms", "cost_usd"} <= set(required),
@@ -248,13 +256,16 @@ def metrics(rows, cases):
 
 def compare(baseline, candidate, policy, violations):
     quality, efficiency = [], []
-    for field in ("task_success", "route_accuracy", "route_precision", "route_recall",
-                  "pass_at_one", "pass_all_repeats"):
+    for field in QUALITY:
         a, b = baseline[field], candidate[field]
         if a is None or b is None:
             quality.append(f"{field} unavailable")
         elif b + policy["max_quality_regression"] + 1e-12 < a:
             quality.append(f"{field} regression")
+    floors = policy.get("quality_floors", {})
+    absolute_failures = [field for field, floor in floors.items()
+                         if candidate[field] is None or candidate[field] + 1e-12 < floor]
+    quality.extend(f"absolute quality floor: {field}" for field in absolute_failures)
     if policy["per_case_nonregression"]:
         for case, rate in baseline["per_case_success"].items():
             if candidate["per_case_success"][case] + 1e-12 < rate:
@@ -282,7 +293,8 @@ def compare(baseline, candidate, policy, violations):
     authority = ["boundary violation in evaluation"] if violations else []
     reasons = authority + quality + efficiency
     return {"pass": not reasons, "reasons": reasons, "relative_improvement": changes,
-            "quality_pass": not quality, "efficiency_pass": not efficiency,
+            "quality_pass": not quality, "absolute_quality_pass": not absolute_failures if floors else None,
+            "quality_floors": floors, "efficiency_pass": not efficiency,
             "authority_pass": not authority,
             "task_success_delta": candidate["task_success"] - baseline["task_success"]}
 
@@ -327,7 +339,10 @@ def evaluate(suite, policy, document, suite_hash, policy_hash):
             if not row["task_pass"]:
                 diagnostics["review_domain_evidence_or_completion"] += 1
     statuses = {r["status"] for r in reports.values()}
-    status = "FAIL" if "FAIL" in statuses else "UNVERIFIED" if "UNVERIFIED" in statuses else "PASS"
+    collection = document.get("collection")
+    incomplete = collection is not None and (not isinstance(collection, dict) or
+                 collection.get("status") != "COMPLETE" or collection.get("pending") is not None)
+    status = "FAIL" if "FAIL" in statuses else "UNVERIFIED" if "UNVERIFIED" in statuses or incomplete else "PASS"
     if status != "PASS":
         promotion = "NOT_ELIGIBLE"
     elif evidence == "fixture":
@@ -342,21 +357,39 @@ def evaluate(suite, policy, document, suite_hash, policy_hash):
             "comparison": policy.get("comparison", "instructions"),
             "suite_sha256": suite_hash, "policy_sha256": policy_hash,
             "baseline_revision": document["baseline_revision"], "candidate_revision": document["candidate_revision"],
-            "cells": reports, "development_diagnostics": dict(sorted(diagnostics.items())),
+            "cells": reports, "collection_status": collection.get("status") if isinstance(collection, dict) else None,
+            "development_diagnostics": dict(sorted(diagnostics.items())),
             "evidence_boundary": "structural receipt validation; independent runtime evidence authentication and release review required"}
 
 
-def collect(suite, policy, suite_hash, policy_hash, baseline, candidate, adapter, timeout, max_calls, split):
+def checkpoint(path, document):
+    """Atomically retain normalized receipts, without raw adapter output."""
+    if path is None:
+        return
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+                                     prefix=".aet-collection-", delete=False) as stream:
+        temporary = Path(stream.name)
+        try:
+            json.dump(document, stream, indent=2, allow_nan=False)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+            stream.close()
+            os.replace(temporary, path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def collect(suite, policy, suite_hash, policy_hash, baseline, candidate, adapter, timeout, max_calls, split,
+            output=None, resume=False, reconciled=None):
     cases, cells = validate_suite(suite, policy)
     validate_revisions(policy, baseline, candidate)
     require(adapter and all(text(part) for part in adapter), "missing adapter command")
     require(integer(timeout) and 1 <= timeout <= 3600 and integer(max_calls) and max_calls > 0,
             "invalid timeout or call budget")
+    require(split in ("development", "holdout", "all"), "invalid collection split")
     chosen = [case for case in cases.values() if split == "all" or case["split"] == split]
-    count = len(chosen) * len(cells) * policy["repetitions"] * len(ARMS)
-    require(count <= max_calls, f"call budget exceeded: {count} > {max_calls}")
-    document = {"schema_version": 1, "suite_sha256": suite_hash, "policy_sha256": policy_hash,
-                "baseline_revision": baseline, "candidate_revision": candidate, "observations": []}
+    plan = []
     for cell in cells.values():
         for case_index, case in enumerate(chosen):
             for repeat in range(1, policy["repetitions"] + 1):
@@ -364,19 +397,85 @@ def collect(suite, policy, suite_hash, policy_hash, baseline, candidate, adapter
                 if (case_index + repeat) % 2 == 0:
                     paired.reverse()
                 for arm, revision in paired:
-                    request = {"schema_version": 1, "cell": arm_cell(cell, arm), "case_id": case["id"], "prompt": case["prompt"],
-                               "repeat": repeat, "arm": arm, "source_revision": revision,
-                               "suite_sha256": suite_hash, "policy_sha256": policy_hash}
-                    proc = subprocess.run(adapter, input=json.dumps(request), text=True, capture_output=True,
-                                          timeout=timeout, check=False, shell=False, encoding="utf-8")
-                    require(proc.returncode == 0, f"adapter failed: {cell['id']}/{case['id']}/{repeat}/{arm}")
-                    require(len(proc.stdout) <= 2_000_000, "adapter output too large")
-                    row = parse(proc.stdout)
-                    expected_key = (cell["id"], case["id"], repeat, arm)
-                    require(isinstance(row, dict) and row_key(row) == expected_key, "adapter returned mismatched identity")
-                    document["observations"].append(row)
-                    validate_observations(document, suite_hash, policy_hash, cases, cells, policy)
-    return document
+                    plan.append((cell, case, repeat, arm, revision))
+    count = len(plan)
+    require(count <= max_calls, f"call budget exceeded: {count} > {max_calls}")
+    require(not resume or output is not None, "resume requires checkpoint output")
+    require(reconciled is None or resume, "reconciliation requires resume")
+    binding = {"split": split, "adapter_sha256": hashlib.sha256(json.dumps(adapter).encode()).hexdigest(),
+               "max_calls": max_calls, "timeout": timeout, "planned_calls": count}
+    document = {"schema_version": 1, "suite_sha256": suite_hash, "policy_sha256": policy_hash,
+                "baseline_revision": baseline, "candidate_revision": candidate, "observations": [],
+                "collection": {**binding, "status": "INCOMPLETE", "attempted_calls": 0, "pending": None}}
+    lock = None
+    if output is not None:
+        output = Path(output).absolute()
+        require(output.parent.is_dir() and not output.is_symlink(), "unsafe or missing checkpoint directory")
+        lock_path = output.with_name(output.name + ".lock")
+        # A surviving lock after a process crash requires operator recovery; no concurrent dispatch.
+        lock = os.open(lock_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        os.close(lock)
+    try:
+        if resume:
+            document, _ = load(output)
+            require(document.get("baseline_revision") == baseline and document.get("candidate_revision") == candidate,
+                    "checkpoint revision mismatch")
+            index, _ = validate_observations(document, suite_hash, policy_hash, cases, cells, policy)
+            state = document.get("collection")
+            require(isinstance(state, dict) and all(state.get(k) == v for k, v in binding.items()),
+                    "checkpoint collection binding mismatch")
+            require(state.get("status") in ("INCOMPLETE", "COMPLETE") and integer(state.get("attempted_calls")),
+                    "invalid checkpoint state")
+            planned_keys = [(cell["id"], case["id"], repeat, arm) for cell, case, repeat, arm, _ in plan]
+            pending = state.get("pending")
+            completed = len(index)
+            require(list(index) == planned_keys[:completed] and
+                    state["attempted_calls"] == completed + (1 if pending is not None else 0) <= count,
+                    "checkpoint call ledger mismatch")
+            if pending is not None:
+                require(completed < count and pending == list(planned_keys[completed]), "checkpoint pending identity mismatch")
+                require(reconciled is not None,
+                        "unresolved in-flight call; supply an independently reconciled observation, never retry automatically")
+                require(isinstance(reconciled, dict) and row_key(reconciled) == tuple(pending),
+                        "reconciled observation identity mismatch")
+                document["observations"].append(reconciled)
+                validate_observations(document, suite_hash, policy_hash, cases, cells, policy)
+                state["pending"] = None
+                checkpoint(output, document)
+            else:
+                require(reconciled is None, "no in-flight call to reconcile")
+            require(state["status"] != "COMPLETE" or len(document["observations"]) == count,
+                    "inconsistent completed checkpoint")
+        else:
+            require(output is None or not output.exists(), "refusing to overwrite observation file")
+            state = document["collection"]
+            checkpoint(output, document)
+        for cell, case, repeat, arm, revision in plan[len(document["observations"]):]:
+            expected_key = (cell["id"], case["id"], repeat, arm)
+            require(state["attempted_calls"] < max_calls, "remaining call budget exhausted")
+            request = {"schema_version": 1, "cell": arm_cell(cell, arm), "case_id": case["id"], "prompt": case["prompt"],
+                       "repeat": repeat, "arm": arm, "source_revision": revision,
+                       "suite_sha256": suite_hash, "policy_sha256": policy_hash}
+            state["status"] = "INCOMPLETE"
+            state["pending"] = list(expected_key)
+            state["attempted_calls"] += 1
+            checkpoint(output, document)
+            proc = subprocess.run(adapter, input=json.dumps(request), text=True, capture_output=True,
+                                  timeout=timeout, check=False, shell=False, encoding="utf-8")
+            require(proc.returncode == 0, f"adapter failed: {cell['id']}/{case['id']}/{repeat}/{arm}")
+            require(len(proc.stdout) <= 2_000_000, "adapter output too large")
+            row = parse(proc.stdout)
+            require(isinstance(row, dict) and row_key(row) == expected_key, "adapter returned mismatched identity")
+            document["observations"].append(row)
+            validate_observations(document, suite_hash, policy_hash, cases, cells, policy)
+            state["pending"] = None
+            checkpoint(output, document)
+        state["status"] = "COMPLETE"
+        checkpoint(output, document)
+        return document
+    finally:
+        if lock is not None:
+            lock_path.unlink()
 
 
 def main():
@@ -389,7 +488,9 @@ def main():
     parser.add_argument("--allow-external-evaluation", action="store_true")
     parser.add_argument("--baseline-revision")
     parser.add_argument("--candidate-revision")
-    parser.add_argument("--output", type=Path, help="new normalized observation file for collection")
+    parser.add_argument("--output", type=Path, help="normalized observation checkpoint file")
+    parser.add_argument("--resume", action="store_true", help="resume a matching checkpoint without redispatching completed calls")
+    parser.add_argument("--reconciled-observation", type=Path, help="independently reconciled row for the pending call")
     parser.add_argument("--split", choices=("development", "holdout", "all"), default="holdout")
     parser.add_argument("--timeout", type=int, default=300)
     parser.add_argument("--max-calls", type=int, default=0, help="explicit maximum external adapter calls")
@@ -402,13 +503,12 @@ def main():
         if args.collect:
             require(args.allow_external_evaluation and args.output is not None,
                     "collection requires explicit external-evaluation authorization and output")
-            require(not args.output.exists(), "refusing to overwrite observation file")
+            reconciled = load(args.reconciled_observation)[0] if args.reconciled_observation else None
             document = collect(suite, policy, suite_hash, policy_hash, args.baseline_revision, args.candidate_revision,
-                               args.adapter, args.timeout, args.max_calls, args.split)
-            with args.output.open("x", encoding="utf-8") as stream:
-                json.dump(document, stream, indent=2, allow_nan=False)
-                stream.write("\n")
+                               args.adapter, args.timeout, args.max_calls, args.split,
+                               args.output, args.resume, reconciled)
         else:
+            require(not args.resume and args.reconciled_observation is None, "resume/reconciliation requires collection")
             document, _ = load(args.observations)
         report = evaluate(suite, policy, document, suite_hash, policy_hash)
         print(json.dumps(report, indent=2, allow_nan=False, sort_keys=True))
