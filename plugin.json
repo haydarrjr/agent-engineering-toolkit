@@ -1,8 +1,8 @@
 {
-  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
   "name": "agent-engineering-toolkit",
-  "version": "1.6.2",
-  "description": "AET 1.6.2 offers repository and Python engineering, MARGOS orchestration, ReThinking audits, plugin authoring and installation checks.",
+  "version": "2.0.0",
+  "description": "AET 2.0.0 offers repository and Python engineering, deterministic Python minimization, MARGOS orchestration, ReThinking auto-tailoring, runtime hooks, plugin authoring and the explicit repo-sculptor pipeline.",
   "author": {
     "name": "Önder Türkan"
   },
@@ -20,5 +20,10 @@
     "orchestration",
     "copilot",
     "open-source-maintenance"
-  ]
+  ],
+  "extensions": {
+    "com.github.copilot": {
+      "agentsDir": "com.github.copilot/agents"
+    }
+  }
 }

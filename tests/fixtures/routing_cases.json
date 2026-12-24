@@ -1,0 +1,510 @@
+{
+  "lambda": 0.5,
+  "min_margin": 0.15,
+  "cases": [
+    {
+      "id": "software-craft-pos-01",
+      "skill": "software-craft",
+      "kind": "positive",
+      "prompt": "Add a new feature to this Go service and respect architectural boundary checks",
+      "expected": "software-craft"
+    },
+    {
+      "id": "software-craft-pos-02",
+      "skill": "software-craft",
+      "kind": "positive",
+      "prompt": "Fix this bug in the Rust parser and keep the diff budget small",
+      "expected": "software-craft"
+    },
+    {
+      "id": "software-craft-pos-03",
+      "skill": "software-craft",
+      "kind": "positive",
+      "prompt": "Do a cross-language refactoring of the shared client library and slice it into atomic PR commits",
+      "expected": "software-craft"
+    },
+    {
+      "id": "software-craft-pos-04",
+      "skill": "software-craft",
+      "kind": "positive",
+      "prompt": "Implement a feature across the Java backend and the TypeScript frontend with architectural boundary checks",
+      "expected": "software-craft"
+    },
+    {
+      "id": "software-craft-pos-05",
+      "skill": "software-craft",
+      "kind": "positive",
+      "prompt": "Bug fixes needed in the C++ module; keep the diff small and split into an atomic PR",
+      "expected": "software-craft"
+    },
+    {
+      "id": "software-craft-pos-06",
+      "skill": "software-craft",
+      "kind": "positive",
+      "prompt": "Refactor the Kotlin layers so the domain stays independent, within a diff budget",
+      "expected": "software-craft"
+    },
+    {
+      "id": "software-craft-nea-07",
+      "skill": "software-craft",
+      "kind": "near-negative",
+      "prompt": "Shrink the .py modules and prune dead code with vulture",
+      "expected": "python-engineering-harness"
+    },
+    {
+      "id": "software-craft-nea-08",
+      "skill": "software-craft",
+      "kind": "near-negative",
+      "prompt": "Type-check and test this Python package with ruff and ty",
+      "expected": "python-engineering-harness"
+    },
+    {
+      "id": "software-craft-nea-09",
+      "skill": "software-craft",
+      "kind": "near-negative",
+      "prompt": "Use $margos to orchestrate scout and worker delegation across subsystems",
+      "expected": "margos"
+    },
+    {
+      "id": "software-craft-nea-10",
+      "skill": "software-craft",
+      "kind": "near-negative",
+      "prompt": "Use $margos for a high-risk multi-file task with Sense-Before-Act receipts",
+      "expected": "margos"
+    },
+    {
+      "id": "software-craft-nea-11",
+      "skill": "software-craft",
+      "kind": "near-negative",
+      "prompt": "Fix a bug in this Python module and update pyproject.toml tests",
+      "expected": "python-engineering-harness"
+    },
+    {
+      "id": "software-craft-nea-12",
+      "skill": "software-craft",
+      "kind": "near-negative",
+      "prompt": "Implement the pyproject.toml refactoring in Python with uv and ruff",
+      "expected": "python-engineering-harness"
+    },
+    {
+      "id": "python-engineering-harness-pos-01",
+      "skill": "python-engineering-harness",
+      "kind": "positive",
+      "prompt": "Implement and verify this Python module with ruff and ty type-check",
+      "expected": "python-engineering-harness"
+    },
+    {
+      "id": "python-engineering-harness-pos-02",
+      "skill": "python-engineering-harness",
+      "kind": "positive",
+      "prompt": "Refactor the .py modules and run the tests with uv",
+      "expected": "python-engineering-harness"
+    },
+    {
+      "id": "python-engineering-harness-pos-03",
+      "skill": "python-engineering-harness",
+      "kind": "positive",
+      "prompt": "Minimize this Python codebase using AST pruning, vulture and deptry",
+      "expected": "python-engineering-harness"
+    },
+    {
+      "id": "python-engineering-harness-pos-04",
+      "skill": "python-engineering-harness",
+      "kind": "positive",
+      "prompt": "Update pyproject.toml and shrink the .py modules using stdlib AST pruning",
+      "expected": "python-engineering-harness"
+    },
+    {
+      "id": "python-engineering-harness-pos-05",
+      "skill": "python-engineering-harness",
+      "kind": "positive",
+      "prompt": "Create Python tests, type-check with ty, and lint with ruff",
+      "expected": "python-engineering-harness"
+    },
+    {
+      "id": "python-engineering-harness-pos-06",
+      "skill": "python-engineering-harness",
+      "kind": "positive",
+      "prompt": "Shrink these .py modules: remove dead code with vulture and unused dependencies with deptry",
+      "expected": "python-engineering-harness"
+    },
+    {
+      "id": "python-engineering-harness-nea-07",
+      "skill": "python-engineering-harness",
+      "kind": "near-negative",
+      "prompt": "Add a feature to this Go service within a diff budget",
+      "expected": "software-craft"
+    },
+    {
+      "id": "python-engineering-harness-nea-08",
+      "skill": "python-engineering-harness",
+      "kind": "near-negative",
+      "prompt": "Fix a bug in the JavaScript frontend and split it into an atomic PR",
+      "expected": "software-craft"
+    },
+    {
+      "id": "python-engineering-harness-nea-09",
+      "skill": "python-engineering-harness",
+      "kind": "near-negative",
+      "prompt": "Audit AGENTS.md and prune it using $rethinking",
+      "expected": "rethinking"
+    },
+    {
+      "id": "python-engineering-harness-nea-10",
+      "skill": "python-engineering-harness",
+      "kind": "near-negative",
+      "prompt": "Use $rethinking to tailor CLAUDE.md into a conditional context map",
+      "expected": "rethinking"
+    },
+    {
+      "id": "python-engineering-harness-nea-11",
+      "skill": "python-engineering-harness",
+      "kind": "near-negative",
+      "prompt": "Refactor this Rust crate across languages with architectural boundary checks",
+      "expected": "software-craft"
+    },
+    {
+      "id": "python-engineering-harness-nea-12",
+      "skill": "python-engineering-harness",
+      "kind": "near-negative",
+      "prompt": "Use $repo-sculptor for full-project cleanup of the Python repository",
+      "expected": "repo-sculptor"
+    },
+    {
+      "id": "margos-pos-01",
+      "skill": "margos",
+      "kind": "positive",
+      "prompt": "Use $margos to orchestrate this high-risk multi-file repository task with AST pre-scouting",
+      "expected": "margos"
+    },
+    {
+      "id": "margos-pos-02",
+      "skill": "margos",
+      "kind": "positive",
+      "prompt": "Run $margos with Sense-Before-Act receipts and isolated scout and worker delegation",
+      "expected": "margos"
+    },
+    {
+      "id": "margos-pos-03",
+      "skill": "margos",
+      "kind": "positive",
+      "prompt": "$margos: coordinate this ambiguous change spanning subsystems with Context and Verification Governors",
+      "expected": "margos"
+    },
+    {
+      "id": "margos-pos-04",
+      "skill": "margos",
+      "kind": "positive",
+      "prompt": "Use $margos for isolated scout worker delegation on changes that span multiple subsystems",
+      "expected": "margos"
+    },
+    {
+      "id": "margos-pos-05",
+      "skill": "margos",
+      "kind": "positive",
+      "prompt": "Explicitly invoke $margos for AST pre-scouting before a high-risk multi-file change",
+      "expected": "margos"
+    },
+    {
+      "id": "margos-pos-06",
+      "skill": "margos",
+      "kind": "positive",
+      "prompt": "Use $margos to orchestrate an ambiguous repository task with Verification Governors",
+      "expected": "margos"
+    },
+    {
+      "id": "margos-nea-07",
+      "skill": "margos",
+      "kind": "near-negative",
+      "prompt": "Edit a single Python module with obvious local scope and run ruff",
+      "expected": "python-engineering-harness"
+    },
+    {
+      "id": "margos-nea-08",
+      "skill": "margos",
+      "kind": "near-negative",
+      "prompt": "Edit one TypeScript file with an obvious local fix and keep the diff small",
+      "expected": "software-craft"
+    },
+    {
+      "id": "margos-nea-09",
+      "skill": "margos",
+      "kind": "near-negative",
+      "prompt": "Fix this bug in a single Go file and keep the diff small",
+      "expected": "software-craft"
+    },
+    {
+      "id": "margos-nea-10",
+      "skill": "margos",
+      "kind": "near-negative",
+      "prompt": "Update one .py module and its tests with pytest and uv",
+      "expected": "python-engineering-harness"
+    },
+    {
+      "id": "margos-nea-11",
+      "skill": "margos",
+      "kind": "near-negative",
+      "prompt": "Implement a small feature in one Java class with architectural boundary checks",
+      "expected": "software-craft"
+    },
+    {
+      "id": "margos-nea-12",
+      "skill": "margos",
+      "kind": "near-negative",
+      "prompt": "Use $rethinking to audit the agent instructions",
+      "expected": "rethinking"
+    },
+    {
+      "id": "rethinking-pos-01",
+      "skill": "rethinking",
+      "kind": "positive",
+      "prompt": "Use $rethinking to audit and prune AGENTS.md",
+      "expected": "rethinking"
+    },
+    {
+      "id": "rethinking-pos-02",
+      "skill": "rethinking",
+      "kind": "positive",
+      "prompt": "Use $rethinking to auto-tailor CLAUDE.md into a conditional context map",
+      "expected": "rethinking"
+    },
+    {
+      "id": "rethinking-pos-03",
+      "skill": "rethinking",
+      "kind": "positive",
+      "prompt": "Run $rethinking to optimize agent instructions and local skill triggers with autonomy and completion boundaries",
+      "expected": "rethinking"
+    },
+    {
+      "id": "rethinking-pos-04",
+      "skill": "rethinking",
+      "kind": "positive",
+      "prompt": "$rethinking: prune the prompt packs and AGENTS.md into conditional context maps",
+      "expected": "rethinking"
+    },
+    {
+      "id": "rethinking-pos-05",
+      "skill": "rethinking",
+      "kind": "positive",
+      "prompt": "Explicitly audit CLAUDE.md and skill triggers with $rethinking",
+      "expected": "rethinking"
+    },
+    {
+      "id": "rethinking-pos-06",
+      "skill": "rethinking",
+      "kind": "positive",
+      "prompt": "Use $rethinking to tailor agent instructions with explicit autonomy boundaries",
+      "expected": "rethinking"
+    },
+    {
+      "id": "rethinking-nea-07",
+      "skill": "rethinking",
+      "kind": "near-negative",
+      "prompt": "Refactor the application source for a new feature within a diff budget",
+      "expected": "software-craft"
+    },
+    {
+      "id": "rethinking-nea-08",
+      "skill": "rethinking",
+      "kind": "near-negative",
+      "prompt": "Use $agent-plugins-author to write plugin.json and hooks.json",
+      "expected": "agent-plugins-author"
+    },
+    {
+      "id": "rethinking-nea-09",
+      "skill": "rethinking",
+      "kind": "near-negative",
+      "prompt": "Use $agent-plugins-author to migrate a plugin to Agent Plugins 1.1.0",
+      "expected": "agent-plugins-author"
+    },
+    {
+      "id": "rethinking-nea-10",
+      "skill": "rethinking",
+      "kind": "near-negative",
+      "prompt": "Shrink the .py modules and test them with uv and ruff",
+      "expected": "python-engineering-harness"
+    },
+    {
+      "id": "rethinking-nea-11",
+      "skill": "rethinking",
+      "kind": "near-negative",
+      "prompt": "Fix a bug in the checkout business logic and keep the diff small",
+      "expected": "software-craft"
+    },
+    {
+      "id": "rethinking-nea-12",
+      "skill": "rethinking",
+      "kind": "near-negative",
+      "prompt": "Use $margos to orchestrate a multi-file change with scout and worker delegation",
+      "expected": "margos"
+    },
+    {
+      "id": "agent-plugins-author-pos-01",
+      "skill": "agent-plugins-author",
+      "kind": "positive",
+      "prompt": "Use $agent-plugins-author to author plugin.json and hooks.json for an Agent Plugins 1.1.0 package",
+      "expected": "agent-plugins-author"
+    },
+    {
+      "id": "agent-plugins-author-pos-02",
+      "skill": "agent-plugins-author",
+      "kind": "positive",
+      "prompt": "Use $agent-plugins-author to migrate this plugin and validate SKILL.md definitions",
+      "expected": "agent-plugins-author"
+    },
+    {
+      "id": "agent-plugins-author-pos-03",
+      "skill": "agent-plugins-author",
+      "kind": "positive",
+      "prompt": "$agent-plugins-author: build a SEP-2640 MCP skill server for the plugin",
+      "expected": "agent-plugins-author"
+    },
+    {
+      "id": "agent-plugins-author-pos-04",
+      "skill": "agent-plugins-author",
+      "kind": "positive",
+      "prompt": "Use $agent-plugins-author to validate portable Agent Plugins packages and host extensions",
+      "expected": "agent-plugins-author"
+    },
+    {
+      "id": "agent-plugins-author-pos-05",
+      "skill": "agent-plugins-author",
+      "kind": "positive",
+      "prompt": "Explicitly author hooks.json and plugin.json with $agent-plugins-author",
+      "expected": "agent-plugins-author"
+    },
+    {
+      "id": "agent-plugins-author-pos-06",
+      "skill": "agent-plugins-author",
+      "kind": "positive",
+      "prompt": "Use $agent-plugins-author for non-overlapping SKILL.md definitions in this plugin package",
+      "expected": "agent-plugins-author"
+    },
+    {
+      "id": "agent-plugins-author-nea-07",
+      "skill": "agent-plugins-author",
+      "kind": "near-negative",
+      "prompt": "Use $rethinking to audit AGENTS.md",
+      "expected": "rethinking"
+    },
+    {
+      "id": "agent-plugins-author-nea-08",
+      "skill": "agent-plugins-author",
+      "kind": "near-negative",
+      "prompt": "Use $rethinking to prune CLAUDE.md",
+      "expected": "rethinking"
+    },
+    {
+      "id": "agent-plugins-author-nea-09",
+      "skill": "agent-plugins-author",
+      "kind": "near-negative",
+      "prompt": "Implement a feature in the application business logic within a diff budget",
+      "expected": "software-craft"
+    },
+    {
+      "id": "agent-plugins-author-nea-10",
+      "skill": "agent-plugins-author",
+      "kind": "near-negative",
+      "prompt": "Edit the billing feature business logic and keep the diff small",
+      "expected": "software-craft"
+    },
+    {
+      "id": "agent-plugins-author-nea-11",
+      "skill": "agent-plugins-author",
+      "kind": "near-negative",
+      "prompt": "Use $margos to orchestrate delegation for a multi-file task",
+      "expected": "margos"
+    },
+    {
+      "id": "agent-plugins-author-nea-12",
+      "skill": "agent-plugins-author",
+      "kind": "near-negative",
+      "prompt": "Use $repo-sculptor to optimize the whole repository",
+      "expected": "repo-sculptor"
+    },
+    {
+      "id": "repo-sculptor-pos-01",
+      "skill": "repo-sculptor",
+      "kind": "positive",
+      "prompt": "Use $repo-sculptor for full-project cleanup and REPO_HEALTH_RECEIPT.json",
+      "expected": "repo-sculptor"
+    },
+    {
+      "id": "repo-sculptor-pos-02",
+      "skill": "repo-sculptor",
+      "kind": "positive",
+      "prompt": "Run $repo-sculptor end-to-end repository optimization pipeline",
+      "expected": "repo-sculptor"
+    },
+    {
+      "id": "repo-sculptor-pos-03",
+      "skill": "repo-sculptor",
+      "kind": "positive",
+      "prompt": "$repo-sculptor: audit structure, prune dead code and unused dependencies, flatten bloated abstractions",
+      "expected": "repo-sculptor"
+    },
+    {
+      "id": "repo-sculptor-pos-04",
+      "skill": "repo-sculptor",
+      "kind": "positive",
+      "prompt": "Use $repo-sculptor to auto-tailor AGENTS.md and skill routing and emit the receipt",
+      "expected": "repo-sculptor"
+    },
+    {
+      "id": "repo-sculptor-pos-05",
+      "skill": "repo-sculptor",
+      "kind": "positive",
+      "prompt": "Invoke $repo-sculptor for an end-to-end optimization of this repository",
+      "expected": "repo-sculptor"
+    },
+    {
+      "id": "repo-sculptor-pos-06",
+      "skill": "repo-sculptor",
+      "kind": "positive",
+      "prompt": "Explicitly run $repo-sculptor full-project cleanup",
+      "expected": "repo-sculptor"
+    },
+    {
+      "id": "repo-sculptor-nea-07",
+      "skill": "repo-sculptor",
+      "kind": "near-negative",
+      "prompt": "Shrink these .py modules with vulture and deptry",
+      "expected": "python-engineering-harness"
+    },
+    {
+      "id": "repo-sculptor-nea-08",
+      "skill": "repo-sculptor",
+      "kind": "near-negative",
+      "prompt": "Prune dead Python code and unused dependencies with ruff",
+      "expected": "python-engineering-harness"
+    },
+    {
+      "id": "repo-sculptor-nea-09",
+      "skill": "repo-sculptor",
+      "kind": "near-negative",
+      "prompt": "Use $rethinking to prune AGENTS.md",
+      "expected": "rethinking"
+    },
+    {
+      "id": "repo-sculptor-nea-10",
+      "skill": "repo-sculptor",
+      "kind": "near-negative",
+      "prompt": "Add a feature to the Go service as an atomic PR",
+      "expected": "software-craft"
+    },
+    {
+      "id": "repo-sculptor-nea-11",
+      "skill": "repo-sculptor",
+      "kind": "near-negative",
+      "prompt": "Use $agent-plugins-author to write plugin.json",
+      "expected": "agent-plugins-author"
+    },
+    {
+      "id": "repo-sculptor-nea-12",
+      "skill": "repo-sculptor",
+      "kind": "near-negative",
+      "prompt": "Use $margos for high-risk multi-file orchestration",
+      "expected": "margos"
+    }
+  ]
+}

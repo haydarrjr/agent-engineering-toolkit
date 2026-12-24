@@ -1,6 +1,6 @@
 ---
 name: software-craft
-description: "Use when repository-grounded software work is cross-language or has no narrower language-specific owner."
+description: "Execute focused, language-agnostic software changes with architectural boundary checks, diff budgets and atomic PR slicing. Use for feature work, bug fixes and cross-language refactoring. Do not use for Python-specific minimization or tooling (use python-engineering-harness) or multi-agent scout/worker orchestration (use margos)."
 ---
 
 # Software Craft
@@ -21,3 +21,8 @@ Do not load these references for a typo, a clearly local change, or a task whose
 Preserve repository conventions, public behavior, user scope, and real safety boundaries. Safe local implementation may continue through relevant checks and repairs without an approval pause. Production, destructive, credentialed, irreversible, or external actions remain separately authorized.
 
 Finish with the requested behavior, relevant evidence, and unresolved risks. Do not claim a check, installation, deployment, or external result that was not observed.
+
+## Mechanical limits
+
+- Layer direction, diff budget, gold-plating ban and atomic slicing live in [architectural invariants](references/architectural-invariants.md). Load it when a change crosses layers or exceeds roughly 400 net LOC.
+- Do not add abstraction layers, unused optional arguments or unrelated style edits.

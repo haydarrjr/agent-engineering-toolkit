@@ -1,6 +1,6 @@
 ---
 name: rethinking
-description: "Explicitly audit or optimize repository agent instructions, skills, prompts, or harness configuration using evidence and target-host guidance."
+description: "Audit, prune and auto-tailor AGENTS.md, CLAUDE.md, prompt packs and local skill triggers into conditional context maps with explicit autonomy and completion boundaries. Use only when explicitly requested to optimize agent instructions. Do not use for application source refactoring or plugin manifest authoring (use agent-plugins-author)."
 ---
 
 # ReThinking
@@ -16,3 +16,7 @@ For instruction changes compare one coherent edit on the same tasks, model and h
 For implementation requests finish the authorized changes, affected checks, correction of failures and reconciliation. For audit-only requests do not edit. Installation, publication, destructive operations and paid/live evaluation require separate authorization. Report classifications, changed scope, preserved boundaries, source provenance, measured before/after results and missing evidence.
 
 Optional read-only inventory: `python skills/rethinking/scripts/audit_repository.py --root <repository> --scope <relative-workdir>`. See [audit checklist](references/audit-checklist.md) for detailed evidence.
+
+## Tailoring modes
+
+`python skills/rethinking/scripts/audit_repository.py --root <repo> --emit-plan` writes a `TAILORING_PLAN.json`; `--tailor` compiles a root `AGENTS.md` of at most 100 lines plus `docs/agents/` guides. Tiers and budgets are in [loading tiers](references/loading-tiers.md). The tailored map always carries Safe Autonomy and Stop/Escalation boundaries.

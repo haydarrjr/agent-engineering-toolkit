@@ -2,6 +2,15 @@
 
 All notable project changes are documented here.
 
+## [2.0.0] - 2026-12-24
+
+- Added `scripts/aet_core.py`, a zero-dependency core (frontmatter parser, Agent Plugins 1.1.0 schema validator, skill token budgets). Legacy validators are thin wrappers.
+- Upgraded to Agent Plugins 1.1.0 with root `hooks.json` and deterministic stdlib hooks (SessionStart, PreToolUse, PostToolUse, Stop). Placeholders appear only in `args`.
+- Sharper three-part skill descriptions with a BM25 routing regression test and 72 routing cases.
+- `rethinking` gains `--emit-plan` and `--tailor`; `python-engineering-harness` gains `py_minimize_audit.py`; `margos` 1.3 gains `ast_prescout.py`, a Sense-Before-Act schema and an Isolation Gate.
+- New explicit-only `repo-sculptor` orchestrator and optional SEP-2640 skills MCP server (`mcp.json`).
+- Source qualification only. Live host discovery and model behavior remain unverified.
+
 ## [1.6.2] - 2026-12-13
 
 - Added a separate installation check for the five skill entry points and their invocation policies. An optional verified release comparison checks every shipped skill file.

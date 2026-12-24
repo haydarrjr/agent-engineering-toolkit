@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MargosSenseBeforeActReceipt",
+  "type": "object",
+  "required": [
+    "sensor_roll_call",
+    "conflict_receipt",
+    "gap_map",
+    "cross_source_dedup",
+    "isolation_decision"
+  ],
+  "properties": {
+    "sensor_roll_call": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string" },
+      "description": "Exact files, AST prescout outputs, and test runners inspected."
+    },
+    "conflict_receipt": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["source_a", "source_b", "conflict", "resolution_strategy"],
+        "properties": {
+          "source_a": { "type": "string" },
+          "source_b": { "type": "string" },
+          "conflict": { "type": "string" },
+          "resolution_strategy": { "type": "string" }
+        }
+      }
+    },
+    "gap_map": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Unverified assumptions or untestable external boundaries."
+    },
+    "cross_source_dedup": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Deduplicated root facts driving the implementation plan."
+    },
+    "isolation_decision": {
+      "type": "object",
+      "required": ["delegate_to_subagent", "allowed_write_paths", "reason"],
+      "properties": {
+        "delegate_to_subagent": { "type": "boolean" },
+        "allowed_write_paths": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "reason": { "type": "string" }
+      }
+    }
+  }
+}

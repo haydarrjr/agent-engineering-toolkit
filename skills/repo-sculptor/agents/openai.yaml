@@ -1,0 +1,6 @@
+interface:
+  display_name: "Repo Sculptor"
+  short_description: "End-to-end repository optimization, Python minimization, and skill tailoring"
+  default_prompt: "Run $repo-sculptor to audit, reorganize, minimize Python bloat, tailor AGENTS.md/skills, and verify the repository."
+policy:
+  allow_implicit_invocation: false

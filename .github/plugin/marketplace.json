@@ -5,13 +5,13 @@
   },
   "metadata": {
     "description": "GitHub Copilot marketplace for agent-engineering-toolkit",
-    "version": "1.6.2"
+    "version": "2.0.0"
   },
   "plugins": [
     {
       "name": "agent-engineering-toolkit",
-      "description": "AET 1.6.2 offers repository and Python engineering, MARGOS orchestration, ReThinking audits, plugin authoring and installation checks.",
-      "version": "1.6.2",
+      "description": "AET 2.0.0 offers repository and Python engineering, deterministic Python minimization, MARGOS orchestration, ReThinking auto-tailoring, runtime hooks, plugin authoring and the explicit repo-sculptor pipeline.",
+      "version": "2.0.0",
       "source": ".",
       "author": {
         "name": "Önder Türkan"

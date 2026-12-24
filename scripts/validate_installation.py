@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 IMPLICIT = {"software-craft", "python-engineering-harness"}
-EXPLICIT = {"margos", "rethinking", "agent-plugins-author"}
+EXPLICIT = {"margos", "rethinking", "agent-plugins-author", "repo-sculptor"}
 SKILLS = IMPLICIT | EXPLICIT
 
 
@@ -66,7 +66,7 @@ def validate(root, expected_version=None, reference=None):
     require(isinstance(keywords, list) and keywords and all(isinstance(k, str) and k for k in keywords)
             and codex.get("keywords", keywords) == keywords, "portable keyword mismatch")
     skills = root / "skills"
-    require({p.name for p in skills.iterdir() if p.is_dir()} == SKILLS, "expected five AET skills")
+    require({p.name for p in skills.iterdir() if p.is_dir()} == SKILLS, "expected six AET skills")
     files = {}
     for path in skills.rglob("*"):
         require(not path.is_symlink(), f"unexpected symbolic link: {path.name}")

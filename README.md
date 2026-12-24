@@ -117,10 +117,10 @@ Use the repository as an Agent Plugins source or marketplace in a compatible hos
 
 #### Check an installed copy
 
-AET 1.6.2 includes a read-only check for all five skill entry points, their invocation prompts and their activation policies. From a trusted AET checkout or extracted release, run the following commands with your own paths.
+AET 2.0.0 includes a read-only check for all six skill entry points, their invocation prompts and their activation policies. From a trusted AET checkout or extracted release, run the following commands with your own paths.
 
 ~~~bash
-python scripts/validate_installation.py /path/to/installed-aet --expected-version 1.6.2
+python scripts/validate_installation.py /path/to/installed-aet --expected-version 2.0.0
 python scripts/validate_installation.py /path/to/installed-aet --reference /path/to/verified-release
 ~~~
 
