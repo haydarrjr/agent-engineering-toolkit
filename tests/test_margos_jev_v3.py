@@ -45,6 +45,7 @@ def signal_reflex(ambiguity=0.0, verification=0.0, direct=0.0):
 
 
 class CountingProvider:
+    synthetic_fixture = True
     def __init__(self):
         self.calls = 0
 
@@ -78,9 +79,9 @@ class JevV3ContractTests(unittest.TestCase):
         for state, expected in cases:
             provider = CountingProvider()
             if expected == routing.AdmissionReason.SKIP_DISABLED:
-                receipt = routing.decide(state)
+                receipt = routing.decide(state, synthetic=True)
             else:
-                receipt = routing.decide(state, provider)
+                receipt = routing.decide(state, provider, synthetic=True)
             self.assertEqual(receipt["admission"]["reason"], expected.value)
             self.assertEqual(provider.calls, 0)
 
@@ -89,6 +90,7 @@ class JevV3ContractTests(unittest.TestCase):
         receipt = routing.decide(
             route_state(evidence={"verification_failed": True, "conflicting_sources": True}),
             provider,
+            synthetic=True,
         )
         self.assertEqual(
             receipt["admission"]["reason"],
@@ -100,12 +102,12 @@ class JevV3ContractTests(unittest.TestCase):
 
     def test_api_key_presence_alone_does_not_call_routing_provider(self):
         provider = CountingProvider()
-        receipt = routing.decide(route_state(), None)
+        receipt = routing.decide(route_state(), None, synthetic=True)
         self.assertEqual(receipt["provider"]["status"], "DISABLED")
         self.assertEqual(provider.calls, 0)
 
     def test_policy_admissibility_and_final_veto_remain_authoritative(self):
-        pre = routing.policy_pre_evaluate(route_state(work_shape={"overlapping_write_scopes": True}))
+        pre = routing.policy_pre_evaluate(route_state(work_shape={"overlapping_write_scopes": True}), synthetic=True)
         self.assertNotIn("DELEGATED", pre["admissible"]["coordination"])
         bad = routing.FixtureReflexProvider({
             "coordination_preference": {"value": "DELEGATED", "probabilities": {x: 0.0 for x in routing.Coordination}},
@@ -114,7 +116,7 @@ class JevV3ContractTests(unittest.TestCase):
             "verification_risk": {"value": "LOW", "probabilities": {x: (1.0 if x == "LOW" else 0.0) for x in ("LOW", "MEDIUM", "HIGH", "CRITICAL")}},
             "needs_escalation": {"probability": 0.0}, "needs_independent_critic": {"probability": 0.0}, "transfer_sufficient": {"probability": 1.0},
         })
-        receipt = routing.decide(route_state(work_shape={"overlapping_write_scopes": True}), bad)
+        receipt = routing.decide(route_state(work_shape={"overlapping_write_scopes": True}), bad, synthetic=True)
         self.assertEqual(receipt["provider"]["status"], "ERROR")
         self.assertNotEqual(receipt["selected"]["coordination"], "DELEGATED")
 

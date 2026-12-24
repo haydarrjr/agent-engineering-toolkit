@@ -82,6 +82,7 @@ def partition_cases(cases: list[Mapping[str, Any]]) -> dict[str, list[Mapping[st
 
 
 class UnbiasedFixtureRoutingProvider:
+    synthetic_fixture = True
     """Offline contract provider that never reads fixture labels or gold data."""
 
     def evaluate(self, request: Mapping[str, Any], questions: tuple[dict[str, Any], ...]):
@@ -398,7 +399,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         def run_route(case: Mapping[str, Any]) -> dict[str, Any]:
             route_provider, _ = providers_for_arm(arm, case, mode=args.mode, model=model)
             started = time.perf_counter()
-            receipt = routing.decide(case["state"], route_provider)
+            receipt = routing.decide(case["state"], route_provider, synthetic=args.mode == "fixture")
             return route_metrics(case, receipt, (time.perf_counter() - started) * 1000.0)
 
         def run_context(case: Mapping[str, Any]) -> dict[str, Any]:

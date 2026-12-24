@@ -19,3 +19,5 @@ Do not escalate merely because a task says "research", "review", contains many f
 ## Model binding
 
 MARGOS Policy names capability classes, not vendors or model releases. The host adapter maps a class to controls the current client exposes. Treat an automatic model selector as a valid binding only when the host actually supports it. If the requested tier is unavailable, use the closest proven capability or fall back to the root and report the limitation.
+
+These are requirements/capability classes, not actual model or price labels. Exact host binding and measured/calibrated end-to-end cost are required for a child operation. Default to DIRECT; if the parent cannot meet a required floor, halt and request an authorized stronger binding. No implicit same-model fanout under COST_FIRST and no claimed model switch from a role label.

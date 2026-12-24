@@ -11,8 +11,9 @@ from pathlib import Path
 from typing import Any, Mapping, Protocol
 
 import margos_value
+import margos_dispatch
 
-POLICY_VERSION = "margos-policy/v2"
+POLICY_VERSION = "margos-policy/v3"
 REFLEX_REQUEST_VERSION = "margos-reflex-request/v2"
 REFLEX_RESULT_VERSION = "margos-reflex-result/v2"
 ROUTE_RECEIPT_VERSION = "margos-route-receipt/v2"
@@ -120,7 +121,14 @@ def _bool(obj, key, default=False):
     if not isinstance(value,bool): raise ValueError(f"{key} must be boolean")
     return value
 
-def normalize_state(raw: Mapping[str, Any]) -> dict[str, Any]:
+def _nonnegative_int(obj, key, default=0):
+    value = obj.get(key, default)
+    if type(value) is not int or value < 0:
+        raise ValueError(f"{key} must be a nonnegative integer")
+    return value
+
+
+def normalize_state(raw: Mapping[str, Any], *, synthetic: bool = False) -> dict[str, Any]:
     if not isinstance(raw,Mapping): raise ValueError("routing state must be an object")
     task,host,auth,work,ev,budget=(raw.get(k,{}) for k in ("task","host","authority","work_shape","evidence","budget"))
     for name,value in (("task",task),("host",host),("authority",auth),("work_shape",work),("evidence",ev),("budget",budget)):
@@ -134,13 +142,22 @@ def normalize_state(raw: Mapping[str, Any]) -> dict[str, Any]:
     if constraint is not None and not isinstance(constraint,str): raise ValueError("invalid model/provider constraint")
     normalized = {
       "schema_version":"margos-routing-state/v2",
-      "task":{"objective":str(task.get("objective","")),"task_kind":str(task.get("task_kind","GENERAL")),"mutation_kind":mutation,"requested_outcome":str(task.get("requested_outcome","")),"verification_obligation":str(task.get("verification_obligation","")),"trivial":_bool(task,"trivial")},
+      "task":{"objective":str(task.get("objective","")),"task_kind":str(task.get("task_kind","GENERAL")),"mutation_kind":mutation,"requested_outcome":str(task.get("requested_outcome","")),"verification_obligation":str(task.get("verification_obligation","")),"trivial":_bool(task,"trivial"),"independent_review_required":_bool(task,"independent_review_required")},
       "host":{"host_id":str(host.get("host_id","UNKNOWN")),"subagents_proven":_bool(host,"subagents_proven"),"per_child_model_control_proven":_bool(host,"per_child_model_control_proven"),"reasoning_control_proven":_bool(host,"reasoning_control_proven"),"concurrency_proven":_bool(host,"concurrency_proven"),"isolation_proven":_bool(host,"isolation_proven"),"available_compute_classes":list(dict.fromkeys(available))},
       "authority":{"explicit_model_provider_constraint":constraint,"remote_write_authorized":_bool(auth,"remote_write_authorized"),"destructive_or_production_authorized":_bool(auth,"destructive_or_production_authorized"),"unresolved_external_effect":_bool(auth,"unresolved_external_effect")},
       "work_shape":{"obligation_count":max(0,int(work.get("obligation_count",1))),"overlapping_write_scopes":_bool(work,"overlapping_write_scopes"),"shared_state":_bool(work,"shared_state"),"parallel_safe":_bool(work,"parallel_safe"),"route_equivalent":_bool(work,"route_equivalent")},
       "evidence":{"verification_failed":_bool(ev,"verification_failed"),"conflicting_sources":_bool(ev,"conflicting_sources"),"unresolved_ambiguity":_bool(ev,"unresolved_ambiguity"),"cross_system_impact":_bool(ev,"cross_system_impact"),"high_impact_correctness_or_security":_bool(ev,"high_impact_correctness_or_security")},
-      "budget":{"max_children":max(0,int(budget.get("max_children",1))),"max_escalations":max(0,int(budget.get("max_escalations",1))),"cost_class":str(budget.get("cost_class","UNSPECIFIED")),"latency_class":str(budget.get("latency_class","UNSPECIFIED"))},
+      "budget":{"max_children":_nonnegative_int(budget,"max_children",1 if synthetic else 0),"max_escalations":_nonnegative_int(budget,"max_escalations",1 if synthetic else 0),"cost_class":str(budget.get("cost_class","UNSPECIFIED")),"latency_class":str(budget.get("latency_class","UNSPECIFIED"))},
     }
+    for section, keys in (
+        ("host", ("session_id", "capability_receipt_id", "control_proof_id", "proof_source", "synthetic", "parent_binding", "available_bindings", "cost_evidence_ids", "scope_evidence_ids", "equivalence_evidence_ids", "quality_evidence_ids")),
+        ("authority", ("binding_constraint", "objective_approved", "allow_same_binding")),
+        ("budget", ("children_used", "escalations_used", "counter_receipt_id")),
+    ):
+        source = raw.get(section, {})
+        for key in keys:
+            if key in source:
+                normalized[section][key] = source[key]
     if "execution_opportunity" in raw:
         normalized["execution_opportunity"] = margos_value.normalize_opportunity(raw.get("execution_opportunity"))
     return normalized
@@ -162,8 +179,8 @@ def _default_role(state, coordination):
     if state["task"]["mutation_kind"]=="READ_ONLY": return "SCOUT"
     return "WORKER"
 
-def policy_pre_evaluate(raw: Mapping[str, Any]) -> dict[str, Any]:
-    state=normalize_state(raw); rules=[]; blocked=[]
+def _abstract_policy(raw: Mapping[str, Any], *, synthetic=False) -> dict[str, Any]:
+    state=normalize_state(raw, synthetic=synthetic); rules=[]; blocked=[]
     coordination=[x.value for x in Coordination]
     compute=[x.value for x in ComputeTier if x.value in state["host"]["available_compute_classes"]]
     roles=[x.value for x in Role]
@@ -208,6 +225,9 @@ def policy_pre_evaluate(raw: Mapping[str, Any]) -> dict[str, Any]:
             "MARGOS-POL-012",
             "Hard verification evidence fixes the minimum compute tier at FRONTIER_REASONING.",
         )
+    if not compute:
+        rule("MARGOS-POL-010","No admissible required tier remains.")
+        return _pre(state,"HALT",coordination,compute,roles,rules,blocked,None,False)
     if not state["host"]["subagents_proven"]:
         for value in list(coordination):
             if value!="DIRECT": coordination.remove(value); block("coordination",value,"MARGOS-POL-005")
@@ -220,6 +240,9 @@ def policy_pre_evaluate(raw: Mapping[str, Any]) -> dict[str, Any]:
     if auth["explicit_model_provider_constraint"]: rule("MARGOS-POL-009","Explicit user model/provider constraint is preserved.")
     if not compute:
         rule("MARGOS-POL-010","No compute tier remains after deterministic filtering.")
+        return _pre(state,"HALT",coordination,compute,roles,rules,blocked,None,False)
+    if hard_evidence and "FRONTIER_REASONING" not in compute:
+        rule("MARGOS-POL-014", "Required reasoning floor unavailable.")
         return _pre(state,"HALT",coordination,compute,roles,rules,blocked,None,False)
     if hard_evidence:
         policy_coordination = (
@@ -248,6 +271,181 @@ def policy_pre_evaluate(raw: Mapping[str, Any]) -> dict[str, Any]:
         return _pre(state,"PROCEED",coordination,compute,roles,rules,blocked,forced,False)
     return _pre(state,"PROCEED",coordination,compute,roles,rules,blocked,None,True)
 
+def _binding_key(binding):
+    if not isinstance(binding, Mapping):
+        return None
+    key = tuple(binding.get(field) for field in ("provider", "model", "effort"))
+    return key if all(isinstance(value, str) and value.strip() for value in key) else None
+
+
+def _verified_id(value, inventory):
+    return (isinstance(value,str) and bool(value.strip()) and isinstance(inventory,list)
+            and value in inventory)
+
+
+def _parent_classes(host):
+    parent = _binding_key(host.get("parent_binding"))
+    if parent is None or host.get("proof_source") != "HOST_NATIVE" or host.get("synthetic") is True or not host.get("capability_receipt_id"):
+        return set()
+    matches = []
+    for binding in host.get("available_bindings", []):
+        if (isinstance(binding, Mapping) and _binding_key(binding) == parent and isinstance(binding.get("proof_id"), str)
+                and binding["proof_id"].strip()):
+            matches.append(set(binding.get("compute_classes", [])))
+    return matches[0] if len(matches) == 1 else set()
+
+
+def _direct_decision(state, minimum, *, operation_id=None):
+    parent_classes = _parent_classes(state["host"])
+    tiers = [item.value for item in ComputeTier]
+    hard = minimum == "FRONTIER_REASONING"
+    required_independent = state["task"]["independent_review_required"]
+    compatible = minimum in parent_classes or any(
+        level in parent_classes for level in tiers[tiers.index(minimum):]
+    )
+    if hard and not compatible or required_independent:
+        return {"disposition": "HALT", "coordination": None, "compute": None, "role": None,
+                "reason": "INDEPENDENT_REVIEW_REQUIRED" if required_independent else "PARENT_REASONING_FLOOR_UNPROVEN",
+                "operation_id": None}
+    constraint = state["authority"].get("binding_constraint")
+    if (state["authority"].get("explicit_model_provider_constraint") and constraint is None) or (constraint is not None and _binding_key(constraint) != _binding_key(state["host"].get("parent_binding"))):
+        return {"disposition": "HALT", "coordination": None, "compute": None, "role": None,
+                "reason": "PARENT_MODEL_CONSTRAINT_UNPROVEN", "operation_id": None}
+    return {"disposition": "FALLBACK_DIRECT", "coordination": "DIRECT", "compute": minimum,
+            "role": "PRIMARY", "operation_id": operation_id,
+            "reason": "DIRECT_DEFAULT", "parent_capability_proven": compatible}
+
+
+def _production_policy(pre):
+    """Admit executable *operations*, not abstract labels. No synthetic costs enter here."""
+    state = pre["state"]
+    if pre["disposition"] == "HALT":
+        return pre
+    host, auth, budget, work = (state[k] for k in ("host", "authority", "budget", "work_shape"))
+    hard = any(state["evidence"].values())
+    minimum = ("FRONTIER_REASONING" if hard else "ECONOMY_READ" if
+               state["task"]["mutation_kind"] == "READ_ONLY" else "BALANCED_EXEC")
+    opportunity = state.get("execution_opportunity")
+    direct = _direct_decision(state, minimum)
+    tiers = [item.value for item in ComputeTier]
+    permitted = set(tiers[tiers.index(minimum):])
+    rules = pre["rules"]
+    if not host["subagents_proven"] or not host["per_child_model_control_proven"] or not host["reasoning_control_proven"]:
+        rules.append({"rule_id":"MARGOS-POL-015", "detail":"Exact per-child model and effort controls unproven."})
+        opportunity = None
+    if state["task"]["trivial"] or work["route_equivalent"] or budget["max_children"] == 0:
+        opportunity = None
+    if auth["explicit_model_provider_constraint"] and not auth.get("binding_constraint"):
+        opportunity = None
+    filtered = None
+    if opportunity is not None and (
+        not _verified_id(opportunity.get("cost_evidence_id"), host.get("cost_evidence_ids", [])) or
+        not _verified_id(opportunity.get("scope_evidence_id"), host.get("scope_evidence_ids", []))
+    ):
+        opportunity = None
+    if opportunity is not None:
+        candidates = []
+        fallback_id = opportunity["fallback_operation_id"]
+        parent_classes = _parent_classes(host)
+        root_binding = _binding_key(host.get("parent_binding"))
+        objective = opportunity.get("objective", "COST_FIRST")
+        if objective != "COST_FIRST" and auth.get("objective_approved") is not True:
+            opportunity = None
+        else:
+            for candidate in opportunity["candidates"]:
+                coord, compute = candidate["coordination"], candidate["compute"]
+                if coord not in pre["admissible"]["coordination"] or compute not in permitted:
+                    continue
+                if candidate["operation_id"] == fallback_id:
+                    if (coord == "DIRECT" and candidate.get("role") in (None,"PRIMARY")
+                            and compute in parent_classes and root_binding is not None
+                            and candidate.get("host_capability_proof") == host.get("capability_receipt_id")
+                            and _binding_key(candidate.get("parent_binding")) == root_binding
+                            and candidate.get("children", []) == []
+                            and candidate.get("escalations") == 0):
+                        candidates.append({**candidate, "role":"PRIMARY"})
+                    continue
+                # A claimed direct alternative must not switch the root model/effort.
+                if coord == "DIRECT":
+                    continue
+                try:
+                    children = margos_dispatch.validate_candidate(host, candidate, budget, auth)
+                except (TypeError, ValueError, KeyError):
+                    continue
+                if candidate.get("role") not in {item.value for item in Role if item != Role.PRIMARY}:
+                    continue
+                if hard and any(child.get("compute") != "FRONTIER_REASONING" for child in children):
+                    continue
+                if state["task"]["independent_review_required"] and not any(
+                    child.get("role") == "INDEPENDENT_CRITIC" for child in children
+                ):
+                    continue
+                if any(_binding_key(child) == root_binding for child in children) and (
+                    objective == "COST_FIRST" or auth.get("allow_same_binding") is not True
+                ):
+                    continue
+                if coord == "DELEGATED" and (len(children) < 2 or len(children) > work["obligation_count"]):
+                    continue
+                if coord == "TRANSFER" and len(children) != 1:
+                    continue
+                eq = candidate.get("equivalence_proof_id")
+                quality = candidate.get("quality_gain_proof_id")
+                if objective == "QUALITY" and not _verified_id(quality, host.get("quality_evidence_ids", [])):
+                    continue
+                candidates.append({**candidate,"children":children,
+                                   "equivalence_proof_id":eq if _verified_id(eq, host.get("equivalence_evidence_ids", [])) else ""})
+            if any(candidate["operation_id"] == fallback_id for candidate in candidates):
+                filtered = {**opportunity,"candidates":candidates}
+    if filtered:
+        admitted = set(margos_value.admit_operations(filtered, synthetic=False, require_equivalence=False))
+        candidates = [candidate for candidate in filtered["candidates"]
+                      if candidate["operation_id"] == filtered["fallback_operation_id"] or candidate["operation_id"] in admitted]
+        filtered = {**filtered,"candidates":candidates}
+        equivalent = margos_value.admit_operations(filtered, synthetic=False, require_equivalence=True)
+        # Do not trade away an explicitly required independent verdict.
+        eligible = [candidate for candidate in candidates if candidate["operation_id"] in equivalent]
+        if eligible:
+            choice = margos_value.choose_sufficient_candidate(
+                filtered, {candidate["operation_id"]:1.0 for candidate in eligible},
+                1.0, admitted_operation_ids=equivalent)
+            if choice["operation_id"] != filtered["fallback_operation_id"]:
+                direct = {"coordination":choice["coordination"],"compute":choice["compute"],"role":choice["role"],
+                          "disposition":"PROCEED","operation_id":choice["operation_id"],
+                          "reason":"EVIDENCED_INCREMENTAL_VALUE"}
+        if direct.get("reason") == "EVIDENCED_INCREMENTAL_VALUE":
+            # A verified equivalent alternative needs no optional semantic call.
+            return {**pre,"disposition":"PROCEED","forced_route":direct,"reflex_useful":False,
+                    "admissible":{"coordination":[direct["coordination"]],"compute":[direct["compute"]],"roles":[direct["role"]]},
+                    "admitted_opportunity":filtered}
+        if direct["coordination"] == "DIRECT":
+            fallback = next(candidate for candidate in candidates if candidate["operation_id"] == filtered["fallback_operation_id"])
+            direct.update(operation_id=fallback["operation_id"], compute=fallback["compute"])
+    # Keep a comparable standalone baseline; no delegate is admitted without it.
+    if filtered and len(filtered["candidates"]) > 1:
+        coords = list(dict.fromkeys(candidate["coordination"] for candidate in filtered["candidates"]))
+        computes = list(dict.fromkeys(candidate["compute"] for candidate in filtered["candidates"]))
+        roles = list(dict.fromkeys(candidate["role"] for candidate in filtered["candidates"]))
+        if direct["disposition"] == "HALT":
+            # An unsupported required floor/independent verdict must not silently degrade.
+            filtered = None
+        else:
+            return {**pre, "disposition":"PROCEED", "forced_route":None, "reflex_useful":True,
+                    "admissible":{"coordination":coords,"compute":computes,"roles":roles},
+                    "admitted_opportunity":filtered,"deterministic_route":direct}
+    rules.append({"rule_id":"MARGOS-POL-016", "detail":"No positively evidenced admissible child operation."})
+    if direct["disposition"] == "HALT":
+        return {**pre,"disposition":"HALT","forced_route":None,"reflex_useful":False,
+                "admissible":{"coordination":[],"compute":[],"roles":[]},"halt_reason":direct["reason"]}
+    return {**pre,"disposition":"FALLBACK_DIRECT","forced_route":direct,"reflex_useful":False,
+            "admissible":{"coordination":["DIRECT"],"compute":[direct["compute"]],"roles":["PRIMARY"]}}
+
+
+def policy_pre_evaluate(raw: Mapping[str, Any], *, synthetic=False) -> dict[str, Any]:
+    pre = _abstract_policy(raw, synthetic=synthetic)
+    pre["evaluation_mode"] = "SYNTHETIC_NON_EXECUTABLE" if synthetic else "PRODUCTION_PROPOSAL"
+    return pre if synthetic else _production_policy(pre)
+
+
 def _pre(state,disposition,coordination,compute,roles,rules,blocked,forced,reflex):
     return {"policy_version":POLICY_VERSION,"state":state,"state_sha256":_hash(state),"disposition":disposition,"admissible":{"coordination":coordination,"compute":compute,"roles":roles},"blocked":blocked,"rules":rules,"forced_route":forced,"reflex_useful":reflex}
 
@@ -258,6 +456,7 @@ def admit_reflex(
     provider_enabled: bool = True,
     opportunity: Mapping[str, Any] | None | object = _UNSET_OPPORTUNITY,
     calibration_status: str = "UNKNOWN",
+    synthetic: bool = False,
 ) -> ReflexAdmission:
     """Decide locally whether a Reflex call can materially change a safe route."""
     if opportunity is not _UNSET_OPPORTUNITY:
@@ -279,6 +478,7 @@ def admit_reflex(
             policy_sufficient=policy_sufficient,
             provider_enabled=provider_enabled,
             calibration_status=calibration_status,
+            synthetic=synthetic,
         )
         return ReflexAdmission(
             value.decision,
@@ -368,12 +568,16 @@ def admit_reflex(
     )
 
 def build_reflex_request(pre: Mapping[str, Any]) -> dict[str, Any]:
+    routing_state = pre["state"]
+    if pre.get("evaluation_mode") == "PRODUCTION_PROPOSAL":
+        routing_state = {**routing_state, "execution_opportunity": pre.get("admitted_opportunity")}
     return {
         "schema_version": REFLEX_REQUEST_VERSION,
         "question_contract_version": "margos-routing-questions/v3",
-        "routing_state": pre["state"],
+        "routing_state": routing_state,
         "admissible": pre["admissible"],
         "threshold_policy_sha256": threshold_policy_sha256(),
+        "routing_policy_version": POLICY_VERSION,
     }
 
 def _distribution(answer, options, qid):
@@ -568,13 +772,10 @@ def _provider_enabled(provider: ReflexProvider | None) -> bool:
     return True
 
 
-def default_execution_opportunity(pre: Mapping[str, Any]) -> dict[str, Any]:
-    """Compatibility opportunity for legacy callers without an explicit host hook.
-
-    New integrations should pass a host-compiled opportunity. This adapter keeps
-    the old receipt shape usable while still making the executable boundary
-    explicit to ValueOfCall and to telemetry.
-    """
+def synthetic_execution_opportunity(pre: Mapping[str, Any]) -> dict[str, Any]:
+    """Historical artificial scores only for explicitly non-executable fixtures."""
+    if pre.get("evaluation_mode") != "SYNTHETIC_NON_EXECUTABLE":
+        raise ValueError("synthetic opportunity is prohibited in production")
     state = pre["state"]
     available = pre["admissible"]["compute"]
     safe_compute = _safe_compute(state, available)
@@ -618,11 +819,17 @@ def default_execution_opportunity(pre: Mapping[str, Any]) -> dict[str, Any]:
         "host_can_exploit_result": bool(state["host"]["subagents_proven"]),
         "jev_latency_budget_ms": 100.0,
         "jev_cost_budget_microunits": 1000.0,
-        "cost_model_version": "margos-legacy-cost/v1",
+        "cost_model_version": "margos-fixture-cost/v1",
+        "cost_basis": "SYNTHETIC",
+        "cost_evidence_id": "frozen-fixture-only",
+        "scope_evidence_id": "frozen-fixture-only",
+        "cost_unit": "CREDIT_PROXY",
+        "jev_incremental_cost_microunits": 1.0,
+        "cost_scope":"END_TO_END",
         "cache_lookup_status": "NOT_CHECKED",
     }
 
-def decide(raw_state, provider: ReflexProvider | None = None, *, shadow: bool = False):
+def decide(raw_state, provider: ReflexProvider | None = None, *, shadow: bool = False, synthetic: bool = False):
     """Evaluate a route while optionally keeping Jev observational-only.
 
     Shadow mode is a design-time/domain-calibration rollout: an admitted
@@ -630,20 +837,32 @@ def decide(raw_state, provider: ReflexProvider | None = None, *, shadow: bool = 
     the selected execution proposal. It cannot expand authority or change the
     host operation.
     """
-    pre = policy_pre_evaluate(raw_state)
+    if synthetic and provider is not None and not getattr(provider, "synthetic_fixture", False) and not isinstance(provider, FixtureReflexProvider):
+        raise ValueError("synthetic mode cannot invoke an external provider")
+    pre = policy_pre_evaluate(raw_state, synthetic=synthetic)
     reflex = None
     provider_meta = {"kind": "none", "status": "DISABLED", "calibration_status": "UNKNOWN"}
     explicit_opportunity = "execution_opportunity" in raw_state
-    opportunity = pre["state"].get("execution_opportunity") if explicit_opportunity else default_execution_opportunity(pre)
+    if synthetic:
+        opportunity = pre["state"].get("execution_opportunity") if explicit_opportunity else synthetic_execution_opportunity(pre)
+        if opportunity is not None:
+            opportunity = {**opportunity,"cost_basis":"SYNTHETIC",
+                           "cost_evidence_id":"frozen-fixture-only","cost_scope":"END_TO_END",
+                           "scope_evidence_id":"frozen-fixture-only","cost_unit":"CREDIT_PROXY",
+                           "jev_incremental_cost_microunits":1.0}
+    else:
+        opportunity = pre.get("admitted_opportunity")
+    request = build_reflex_request(pre)
+    verify_calibration = getattr(provider, "routing_calibration_status", None)
+    calibration = ("CALIBRATED_FOR_FROZEN_SUITE" if synthetic else
+                   verify_calibration(request) if opportunity and callable(verify_calibration) else "UNKNOWN")
+
     admission = admit_reflex(
         pre,
         provider_enabled=_provider_enabled(provider),
-        opportunity=opportunity,
-        calibration_status=(
-            getattr(provider, "value_model_calibration_status", "UNKNOWN")
-            if explicit_opportunity
-            else "UNKNOWN"
-        ),
+        opportunity=(_UNSET_OPPORTUNITY if synthetic and not explicit_opportunity else opportunity),
+        calibration_status=calibration,
+        synthetic=synthetic,
     )
     if provider is not None and not _provider_enabled(provider):
         provider_meta = {
@@ -653,12 +872,18 @@ def decide(raw_state, provider: ReflexProvider | None = None, *, shadow: bool = 
         }
     if admission.admitted:
         try:
-            raw_reflex = provider.evaluate(build_reflex_request(pre), QUESTION_SET)
+            if not synthetic:
+                request["jev_deadline_ms"] = opportunity["jev_latency_budget_ms"]
+                request["max_paid_attempts"] = 1
+                request["cost_model_version"] = opportunity["cost_model_version"]
+            raw_reflex = provider.evaluate(request, QUESTION_SET)
             if isinstance(raw_reflex, Mapping) and isinstance(raw_reflex.get("provider"), Mapping):
                 provider_meta = dict(raw_reflex["provider"])
             status = provider_meta.get("status")
             if status == "AVAILABLE":
-                if explicit_opportunity and provider_meta.get("calibration_status") in {"STALE", "UNCALIBRATED"}:
+                if not synthetic and (provider_meta.get("calibration_status") != "CALIBRATED_FOR_FROZEN_SUITE" or
+                                      not provider_meta.get("response_model") or
+                                      provider_meta.get("requested_model") != provider_meta.get("response_model")):
                     # A provider response is still useful telemetry in shadow or
                     # research runs, but stale calibration cannot affect an
                     # execution-affecting decision.
@@ -682,10 +907,16 @@ def decide(raw_state, provider: ReflexProvider | None = None, *, shadow: bool = 
                 "status": "ERROR",
                 "error": f"{type(exc).__name__}: {exc}",
             }
-    decision = compose_decision(pre, None if shadow else reflex)
-    return {
+    value_receipt = margos_value.evaluate_value_of_call(
+        opportunity, policy_sufficient=pre["disposition"] == "HALT" or bool(pre["forced_route"]),
+        provider_enabled=_provider_enabled(provider), calibration_status=calibration, synthetic=synthetic,
+    ).as_dict()
+    decision = (compose_decision(pre, None if shadow else reflex) if synthetic else
+                _compose_production(pre, None if shadow else reflex, value_receipt))
+    receipt = {
         "schema_version": ROUTE_RECEIPT_VERSION,
         "decision_authority": "PROPOSED",
+        "evaluation_mode":pre["evaluation_mode"],
         "state_sha256": pre["state_sha256"],
         "policy_version": POLICY_VERSION,
         "question_set_version": QUESTION_SET_VERSION,
@@ -703,23 +934,7 @@ def decide(raw_state, provider: ReflexProvider | None = None, *, shadow: bool = 
             "detail": admission.detail,
             "policy_state_sha256": admission.policy_state_sha256,
         },
-        "value_of_call": (
-            margos_value.evaluate_value_of_call(
-                opportunity,
-                policy_sufficient=pre["disposition"] == "HALT" or bool(pre["forced_route"]),
-                provider_enabled=_provider_enabled(provider),
-                calibration_status=(
-                    getattr(provider, "value_model_calibration_status", "UNKNOWN")
-                    if explicit_opportunity
-                    else "UNKNOWN"
-                ),
-            ).as_dict()
-            if opportunity is not None
-            else margos_value.evaluate_value_of_call(
-                None,
-                provider_enabled=_provider_enabled(provider),
-            ).as_dict()
-        ),
+        "value_of_call": value_receipt,
         "admissible": pre["admissible"],
         "blocked": pre["blocked"],
         "policy_rules_applied": pre["rules"],
@@ -730,6 +945,56 @@ def decide(raw_state, provider: ReflexProvider | None = None, *, shadow: bool = 
         "selected": decision,
         "host_execution": {"status": "PENDING"},
     }
+    if not synthetic and decision.get("coordination") in {"TRANSFER","DELEGATED","SERIALIZED"}:
+        candidate = next(item for item in opportunity["candidates"] if item["operation_id"] == decision["operation_id"])
+        baseline = next(item for item in opportunity["candidates"] if item["operation_id"] == opportunity["fallback_operation_id"])
+        receipt["dispatch_context"] = {"candidate":candidate, "authority":pre["state"]["authority"],
+                                       "budget":pre["state"]["budget"], "cost_unit":opportunity["cost_unit"],
+                                       "cost_scope":"END_TO_END",
+                                       "max_total_cost_microunits":(baseline["cost"]["money_microunits"] if opportunity["objective"] == "COST_FIRST" else
+                                                       opportunity["max_total_cost_microunits"]),
+                                       "planned_cost":candidate["cost"]["money_microunits"]}
+        receipt["dispatch_plan"] = margos_dispatch.bind_dispatch(
+            receipt, pre["state"]["host"], candidate, pre["state"]["budget"], pre["state"]["authority"])
+    if pre.get("halt_reason"):
+        receipt["halt_reason"] = pre["halt_reason"]
+    return receipt
+
+
+def _compose_production(pre, reflex, value_receipt):
+    if pre["disposition"] == "HALT":
+        return _final(pre, {})
+    if pre["forced_route"]:
+        return _final(pre, {**pre["forced_route"],"source":"DETERMINISTIC_POLICY","abstained":False})
+    fallback = pre["deterministic_route"]
+    if reflex is not None and value_receipt["decision"] == "CALL_REFLEX":
+        opportunity = pre["admitted_opportunity"]
+        viability = {
+            key.removeprefix("route_").removesuffix("_sufficient"): float(answer["probability"])
+            for key, answer in reflex["answers"].items()
+            if key.startswith("route_") and key.endswith("_sufficient")
+        }
+        eligible = [candidate["operation_id"] for candidate in opportunity["candidates"]
+                    if candidate["operation_id"] in value_receipt["candidate_operation_ids"]]
+        chosen = margos_value.choose_sufficient_candidate(
+            opportunity, viability, THRESHOLDS["candidate_sufficiency"],
+            admitted_operation_ids=eligible)
+        if chosen["operation_id"] in eligible and chosen["coordination"] != "DIRECT":
+            signal = reflex_signals(reflex)
+            if (not signal["frontier_required"] or chosen["compute"] == "FRONTIER_REASONING") and (
+                not pre["state"]["task"]["independent_review_required"] or
+                chosen["role"] == "INDEPENDENT_CRITIC"
+            ):
+                return _final(pre, {"disposition":"PROCEED","coordination":chosen["coordination"],
+                                    "compute":chosen["compute"],"role":chosen["role"],
+                                    "operation_id":chosen["operation_id"],"source":"REFLEX_ASSISTED",
+                                    "abstained":False})
+        if reflex_signals(reflex)["frontier_required"] and fallback.get("compute") != "FRONTIER_REASONING":
+            return {"disposition":"HALT","coordination":None,"compute":None,"role":None,
+                    "source":"REFLEX_ESCALATION_REQUIRED","abstained":True,
+                    "reason":"NO_EVIDENCED_FRONTIER_ROUTE",
+                    "model_provider_constraint":pre["state"]["authority"]["explicit_model_provider_constraint"]}
+    return _final(pre,{**fallback,"source":"POLICY_FALLBACK","abstained":True})
 
 
 def _read(path: Path) -> dict[str, Any]:
@@ -773,7 +1038,7 @@ def main() -> int:
             model=args.jev_model, calibration_binding=binding
         )
     rendered = json.dumps(
-        decide(_read(args.state), provider, shadow=args.shadow),
+        decide(_read(args.state), provider, shadow=args.shadow, synthetic=bool(args.fixture_reflex)),
         indent=2,
         sort_keys=True,
         ensure_ascii=False,

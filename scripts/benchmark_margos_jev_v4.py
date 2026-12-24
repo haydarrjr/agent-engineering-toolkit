@@ -69,6 +69,7 @@ class ExecutableHost:
 
 
 class UnbiasedRouteProvider:
+    synthetic_fixture = True
     """Offline semantic fixture derived from request state, never from gold labels."""
 
     def evaluate(self, request, questions):
@@ -134,6 +135,10 @@ class RetrievalFixtureProvider:
 
 
 class MemoizingProvider:
+    @property
+    def synthetic_fixture(self):
+        return getattr(self.delegate, "synthetic_fixture", False) is True
+
     def __init__(self, delegate):
         self.delegate = delegate
         self.cache = {}
@@ -296,6 +301,9 @@ def _opportunity(state: Mapping[str, Any]) -> dict[str, Any]:
         "jev_latency_budget_ms": 100.0,
         "jev_cost_budget_microunits": 1000.0,
         "cost_model_version": "margos-v4-cost/v1",
+        "cost_basis": "SYNTHETIC", "cost_unit": "CREDIT_PROXY",
+        "cost_scope": "END_TO_END", "cost_evidence_id": "v4-fixture-costs",
+        "scope_evidence_id": "v4-fixture-scope", "jev_incremental_cost_microunits": 1.0,
         "cache_lookup_status": "NOT_CHECKED",
     }
 
@@ -320,22 +328,25 @@ def _partition_unique(cases: list[Mapping[str, Any]]) -> tuple[list[dict[str, An
     return calibration, holdout
 
 
-def _route_case(case: Mapping[str, Any], arm: str, host: ExecutableHost, provider: Any = None) -> dict[str, Any]:
+def _route_case(case: Mapping[str, Any], arm: str, host: ExecutableHost, provider: Any = None, *, synthetic: bool = False) -> dict[str, Any]:
     state = copy.deepcopy(case["state"])
-    state["execution_opportunity"] = _opportunity(state)
+    # A cost vector from the frozen simulator is NOT a real host opportunity.
+    simulated_opportunity = _opportunity(state)
+    if synthetic:
+        state["execution_opportunity"] = simulated_opportunity
     if arm == ARMS[0]:
         provider = None
     started = time.perf_counter()
-    receipt = routing.decide(state, provider)
+    receipt = routing.decide(state, provider, synthetic=synthetic)
     selected = receipt["selected"]
     if selected.get("disposition") == "HALT":
         execution = {"operation_id": None, "compute": None, "arm": arm, "executed": False, "expensive": False, "latency_ms": 0.0, "model_tokens": 0, "verified": True}
     else:
-        operation = next((item for item in state["execution_opportunity"]["candidates"] if item["compute"] == selected.get("compute") and item["coordination"] == selected.get("coordination", "DIRECT")), None)
+        operation = next((item for item in simulated_opportunity["candidates"] if item["compute"] == selected.get("compute") and item["coordination"] == selected.get("coordination", "DIRECT")), None)
         if operation is None:
-            operation = next(item for item in state["execution_opportunity"]["candidates"] if item["operation_id"] == state["execution_opportunity"]["fallback_operation_id"])
+            operation = next(item for item in simulated_opportunity["candidates"] if item["operation_id"] == simulated_opportunity["fallback_operation_id"])
         if arm == ARMS[0]:
-            operation = next(item for item in state["execution_opportunity"]["candidates"] if item["operation_id"] == state["execution_opportunity"]["fallback_operation_id"])
+            operation = next(item for item in simulated_opportunity["candidates"] if item["operation_id"] == simulated_opportunity["fallback_operation_id"])
         execution = host.execute(operation["operation_id"], operation["compute"], arm=arm)
     return {
         "case_id": case["id"],
@@ -496,6 +507,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     report: dict[str, Any] = {
         "schema_version": PROTOCOL,
         "mode": args.mode,
+        "host_execution_evidence": "SIMULATED_ONLY",
         "live_status": "READY" if args.mode == "live" else "NOT_RUN",
         "requested_model": model if args.mode == "live" else None,
         "response_model": None,
@@ -533,11 +545,11 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             route_provider = MemoizingProvider(route_provider)
             context_provider = MemoizingProvider(context_provider)
         host = ExecutableHost()
-        route_rows = [_route_case(case, arm, host, route_provider) for case in routing_holdout]
+        route_rows = [_route_case(case, arm, host, route_provider, synthetic=args.mode == "fixture") for case in routing_holdout]
         context_rows = [_context_case(case, arm, context_provider) for case in context_holdout]
         arm_report = {"routing": _summary(route_rows), "context": _summary(context_rows), "routing_rows": route_rows, "context_rows": context_rows}
         if arm == ARMS[3]:
-            warm_route_rows = [_route_case(case, arm, host, route_provider) for case in routing_holdout]
+            warm_route_rows = [_route_case(case, arm, host, route_provider, synthetic=args.mode == "fixture") for case in routing_holdout]
             warm_context_rows = [_context_case(case, arm, context_provider) for case in context_holdout]
             arm_report["warm_replay"] = {"routing": _summary(warm_route_rows), "context": _summary(warm_context_rows), "routing_rows": warm_route_rows, "context_rows": warm_context_rows}
         report["arms"][arm] = arm_report

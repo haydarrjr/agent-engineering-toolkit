@@ -884,15 +884,16 @@ def validate_host_adapters(root: Path) -> list[str]:
 
     skill = (margos / "SKILL.md").read_text(encoding="utf-8")
     lower = skill.lower()
+    policy_text = "\n".join(line for line in lower.splitlines() if "references/host-claude.md" not in line)
     for signal in ("gpt-", "claude", "anthropic", "gemini", "typesafe", "jev"):
-        check(signal not in lower, f"MARGOS root must stay provider/model agnostic: {signal}")
+        check(signal not in policy_text, f"MARGOS root must stay provider/model agnostic: {signal}")
     for phrase in ("three layers", "policy always outranks reflex", "host-native"):
         check(phrase in lower, f"MARGOS root missing vNext invariant: {phrase}")
 
     refs = (
         "decision-model.md", "model-routing.md", "policy-layer.md", "reflex-layer.md",
         "reflex-confidence.md", "reflex-provider.md", "execution-layer.md",
-        "host-codex.md", "host-copilot.md", "host-boundaries.md", "external-effects.md",
+        "host-codex.md", "host-claude.md", "host-copilot.md", "host-boundaries.md", "external-effects.md",
     )
     for ref in refs:
         check((margos / "references" / ref).is_file(), f"missing MARGOS reference: {ref}")

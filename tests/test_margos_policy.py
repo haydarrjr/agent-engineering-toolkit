@@ -34,57 +34,57 @@ def answers(coord='TRANSFER',compute='ECONOMY_READ',escalation=.1,critic=.1,tran
 
 class MargosPolicyTests(unittest.TestCase):
     def test_unresolved_external_effect_halts(self):
-        receipt=mod.decide(state(authority={'unresolved_external_effect':True}))
+        receipt=mod.decide(state(authority={'unresolved_external_effect':True}), synthetic=True)
         self.assertEqual(receipt['selected']['disposition'],'HALT')
         self.assertIn('MARGOS-POL-001',{r['rule_id'] for r in receipt['policy_rules_applied']})
 
     def test_missing_subagent_capability_falls_back_direct(self):
-        receipt=mod.decide(state(host={'subagents_proven':False}))
+        receipt=mod.decide(state(host={'subagents_proven':False}), synthetic=True)
         self.assertEqual(receipt['selected']['disposition'],'FALLBACK_DIRECT')
         self.assertEqual(receipt['selected']['coordination'],'DIRECT')
 
     def test_overlapping_writes_remove_delegated(self):
-        pre=mod.policy_pre_evaluate(state(work_shape={'overlapping_write_scopes':True}))
+        pre=mod.policy_pre_evaluate(state(work_shape={'overlapping_write_scopes':True}), synthetic=True)
         self.assertNotIn('DELEGATED',pre['admissible']['coordination'])
         self.assertIn('SERIALIZED',pre['admissible']['coordination'])
 
     def test_mutation_cannot_use_economy_read(self):
-        pre=mod.policy_pre_evaluate(state(task={'mutation_kind':'LOCAL_WRITE'}))
+        pre=mod.policy_pre_evaluate(state(task={'mutation_kind':'LOCAL_WRITE'}), synthetic=True)
         self.assertNotIn('ECONOMY_READ',pre['admissible']['compute'])
 
     def test_length_keywords_and_model_name_do_not_change_policy(self):
-        a=mod.policy_pre_evaluate(state(task={'objective':'x'}))
-        b=mod.policy_pre_evaluate(state(task={'objective':'research GPT-999 '+('x'*20000)}))
+        a=mod.policy_pre_evaluate(state(task={'objective':'x'}), synthetic=True)
+        b=mod.policy_pre_evaluate(state(task={'objective':'research GPT-999 '+('x'*20000)}), synthetic=True)
         self.assertEqual(a['admissible'],b['admissible'])
 
     def test_failed_verification_policy_fallback_uses_frontier(self):
-        self.assertEqual(mod.decide(state(evidence={'verification_failed':True}))['selected']['compute'],'FRONTIER_REASONING')
+        self.assertEqual(mod.decide(state(evidence={'verification_failed':True}), synthetic=True)['selected']['compute'],'FRONTIER_REASONING')
 
     def test_explicit_model_constraint_is_preserved(self):
-        receipt=mod.decide(state(authority={'explicit_model_provider_constraint':'provider-X/model-Y'}))
+        receipt=mod.decide(state(authority={'explicit_model_provider_constraint':'provider-X/model-Y'}), synthetic=True)
         self.assertEqual(receipt['selected']['model_provider_constraint'],'provider-X/model-Y')
 
     def test_reflex_cannot_choose_policy_inadmissible_route(self):
         provider=mod.FixtureReflexProvider(answers(coord='DELEGATED'))
-        receipt=mod.decide(state(work_shape={'overlapping_write_scopes':True}),provider)
+        receipt=mod.decide(state(work_shape={'overlapping_write_scopes':True}),provider, synthetic=True)
         self.assertEqual(receipt['provider']['status'],'ERROR')
         self.assertEqual(receipt['selected']['coordination'],'DIRECT')
 
     def test_compute_and_critic_are_separate_dimensions(self):
-        receipt=mod.decide(state(),mod.FixtureReflexProvider(answers(escalation=.9,critic=.9)))
+        receipt=mod.decide(state(),mod.FixtureReflexProvider(answers(escalation=.9,critic=.9)), synthetic=True)
         self.assertEqual(receipt['selected']['compute'],'FRONTIER_REASONING')
         self.assertEqual(receipt['selected']['role'],'INDEPENDENT_CRITIC')
 
     def test_low_margin_abstains(self):
         a=answers(); a['coordination_preference']={'value':'TRANSFER','probabilities':{'DIRECT':.42,'TRANSFER':.43,'DELEGATED':.10,'SERIALIZED':.05}}
-        receipt=mod.decide(state(),mod.FixtureReflexProvider(a))
+        receipt=mod.decide(state(),mod.FixtureReflexProvider(a), synthetic=True)
         self.assertEqual(receipt['selected']['source'],'LOW_MARGIN_FALLBACK')
         self.assertTrue(receipt['selected']['abstained'])
 
     def test_high_ambiguity_probability_escalates_compute(self):
         a=answers(escalation=.05)
         a['task_ambiguity']=choice('HIGH',['LOW','MODERATE','HIGH','SEVERE'],winner=.80)
-        receipt=mod.decide(state(),mod.FixtureReflexProvider(a))
+        receipt=mod.decide(state(),mod.FixtureReflexProvider(a), synthetic=True)
         self.assertEqual(receipt['selected']['compute'],'FRONTIER_REASONING')
         self.assertGreaterEqual(
             receipt['reflex']['derived_signals']['task_ambiguity_high_probability'],
@@ -94,7 +94,7 @@ class MargosPolicyTests(unittest.TestCase):
     def test_high_verification_risk_probability_escalates_compute(self):
         a=answers(escalation=.05)
         a['verification_risk']=choice('CRITICAL',['LOW','MEDIUM','HIGH','CRITICAL'],winner=.80)
-        receipt=mod.decide(state(),mod.FixtureReflexProvider(a))
+        receipt=mod.decide(state(),mod.FixtureReflexProvider(a), synthetic=True)
         self.assertEqual(receipt['selected']['compute'],'FRONTIER_REASONING')
         self.assertGreaterEqual(
             receipt['reflex']['derived_signals']['verification_risk_high_probability'],
@@ -102,7 +102,7 @@ class MargosPolicyTests(unittest.TestCase):
         )
 
     def test_receipt_is_proposed_not_execution_proof(self):
-        receipt=mod.decide(state())
+        receipt=mod.decide(state(), synthetic=True)
         self.assertEqual(receipt['decision_authority'],'PROPOSED')
         self.assertEqual(receipt['host_execution']['status'],'PENDING')
         self.assertEqual(len(receipt['state_sha256']),64)

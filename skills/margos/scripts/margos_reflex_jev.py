@@ -287,7 +287,7 @@ def project_reflex_state(request: Mapping[str, Any]) -> dict[str, Any]:
         },
         "work_shape": dict(state["work_shape"]),
         "evidence": dict(state["evidence"]),
-        "budget": dict(state["budget"]),
+        "budget": {key: state["budget"].get(key) for key in ("max_children","max_escalations","cost_class","latency_class")},
         "admissible": {
             "coordination": list(admissible.get("coordination", [])),
             "compute": list(admissible.get("compute", [])),
@@ -1006,6 +1006,21 @@ class JevReflexProvider:
             return "STALE"
         return "CALIBRATED_FOR_FROZEN_SUITE"
 
+    def routing_calibration_status(self, request: Mapping[str, Any]) -> str:
+        """Reject stale or unbound routing calibration before any paid call."""
+        binding = self.calibration_binding
+        opportunity = request.get("routing_state", {}).get("execution_opportunity")
+        if not isinstance(binding, Mapping) or not isinstance(opportunity, Mapping):
+            return "UNCALIBRATED"
+        if (binding.get("routing_policy_version") != core.POLICY_VERSION or
+                binding.get("cost_model_version") != opportunity.get("cost_model_version") or
+                not binding.get("cost_model_version")):
+            return "STALE"
+        # A moving alias must not pre-authorize a paid execution-affecting judgment.
+        if self.model != PINNED_MODEL:
+            return "STALE"
+        return _calibration_metadata({"model":self.model}, request, self.model, binding)["calibration_status"]
+
     def _get_runtime(self, base: str, key: str) -> JevRuntime:
         if self.runtime is None or self.runtime.base_url != base or self.runtime.api_key != key:
             if self.runtime is not None:
@@ -1146,6 +1161,8 @@ class JevReflexProvider:
         transport_latency = 0.0
         try:
             attempts = max(1, int(self.max_attempts))
+            if request.get("max_paid_attempts") == 1:
+                attempts = 1
             errors: list[str] = []
             runtime = self._get_runtime(base, key)
             deadline_ms = request.get("jev_deadline_ms")

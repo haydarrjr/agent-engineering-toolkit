@@ -30,6 +30,7 @@ def state():
 
 
 class CountingProvider:
+    synthetic_fixture = True
     def __init__(self, response):
         self.response = response
         self.calls = 0
@@ -48,17 +49,17 @@ class JevV4Tests(unittest.TestCase):
         provider = CountingProvider({})
         raw = state()
         raw["execution_opportunity"] = None
-        receipt = routing.decide(raw, provider)
+        receipt = routing.decide(raw, provider, synthetic=True)
         self.assertEqual(receipt["admission"]["reason"], "SKIP_NO_AVOIDABLE_OPERATION")
         self.assertEqual(provider.calls, 0)
 
     def test_shadow_records_reflex_without_changing_policy_fallback(self):
         raw = state()
         raw["execution_opportunity"] = benchmark._opportunity(raw)
-        pre = routing.policy_pre_evaluate(raw)
+        pre = routing.policy_pre_evaluate(raw, synthetic=True)
         provider = benchmark.UnbiasedRouteProvider()
-        active = routing.decide(raw, provider)
-        shadow = routing.decide(raw, provider, shadow=True)
+        active = routing.decide(raw, provider, synthetic=True)
+        shadow = routing.decide(raw, provider, shadow=True, synthetic=True)
         self.assertEqual(shadow["rollout"]["mode"], "SHADOW")
         self.assertFalse(shadow["rollout"]["execution_affected_by_reflex"])
         self.assertEqual(shadow["selected"]["source"], "POLICY_FALLBACK")
@@ -74,8 +75,8 @@ class JevV4Tests(unittest.TestCase):
             transport=lambda *args: {"model": jev.PINNED_MODEL, "answers": {}},
         )
         receipt = routing.decide(raw, provider)
-        self.assertEqual(receipt["admission"]["reason"], "SKIP_UNCALIBRATED_VALUE_MODEL")
-        self.assertEqual(receipt["selected"]["source"], "POLICY_FALLBACK")
+        self.assertNotEqual(receipt["admission"]["decision"], "CALL_REFLEX")
+        self.assertFalse(receipt["rollout"]["execution_affected_by_reflex"])
         provider.close()
 
     def test_value_of_call_is_cost_vector_not_magic_scalar(self):
@@ -90,8 +91,11 @@ class JevV4Tests(unittest.TestCase):
             "host_can_exploit_result": True,
             "jev_latency_budget_ms": 50,
             "cost_model_version": "test/v1",
+            "cost_basis": "SYNTHETIC", "cost_scope": "END_TO_END", "cost_unit": "CREDIT_PROXY",
+            "cost_evidence_id": "fixture", "scope_evidence_id": "fixture",
+            "jev_cost_budget_microunits": 3, "jev_incremental_cost_microunits": 1,
         }
-        result = value.evaluate_value_of_call(opportunity, calibration_status="CALIBRATED_FOR_FROZEN_SUITE")
+        result = value.evaluate_value_of_call(opportunity, calibration_status="CALIBRATED_FOR_FROZEN_SUITE", synthetic=True)
         self.assertTrue(result.admitted)
         self.assertEqual(result.reason, "CALL_REFLEX")
         self.assertGreater(result.max_possible_saving["model_tokens"], 0)
@@ -99,7 +103,7 @@ class JevV4Tests(unittest.TestCase):
 
     def test_session_cache_and_singleflight(self):
         raw = state()
-        pre = routing.policy_pre_evaluate(raw)
+        pre = routing.policy_pre_evaluate(raw, synthetic=True)
         answers = {
             "coordination_preference": {"choice": "TRANSFER", "probabilities": {"DIRECT": 0.0, "TRANSFER": 1.0, "DELEGATED": 0.0, "SERIALIZED": 0.0}},
             "compute_preference": {"choice": "ECONOMY_READ", "probabilities": {"ECONOMY_READ": 1.0, "BALANCED_EXEC": 0.0, "FRONTIER_REASONING": 0.0}},

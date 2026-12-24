@@ -1,0 +1,222 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MARGOS exact child dispatch proposal",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "host_id",
+    "session_id",
+    "capability_receipt_id",
+    "control_proof_id",
+    "operation_id",
+    "route_sha256",
+    "candidate_sha256",
+    "authority_sha256",
+    "plan_sha256",
+    "coordination",
+    "role",
+    "compute",
+    "max_children",
+    "max_escalations",
+    "children_used",
+    "escalations_used",
+    "escalations",
+    "counter_receipt_id",
+    "children",
+    "objective",
+    "planned_cost"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "margos-dispatch-plan/v1"
+    },
+    "host_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "session_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "capability_receipt_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "control_proof_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "operation_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "route_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "candidate_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "authority_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "plan_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "coordination": {
+      "enum": [
+        "TRANSFER",
+        "DELEGATED",
+        "SERIALIZED"
+      ]
+    },
+    "role": {
+      "enum": [
+        "SCOUT",
+        "WORKER",
+        "VERIFIER",
+        "INDEPENDENT_CRITIC"
+      ]
+    },
+    "compute": {
+      "enum": [
+        "ECONOMY_READ",
+        "BALANCED_EXEC",
+        "FRONTIER_REASONING"
+      ]
+    },
+    "max_children": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "max_escalations": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "children_used": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "escalations_used": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "escalations": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "counter_receipt_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "children": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "child_id",
+          "role",
+          "provider",
+          "model",
+          "effort",
+          "compute",
+          "obligation_id",
+          "proof_id"
+        ],
+        "properties": {
+          "child_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "role": {
+            "enum": [
+              "SCOUT",
+              "WORKER",
+              "VERIFIER",
+              "INDEPENDENT_CRITIC"
+            ]
+          },
+          "provider": {
+            "type": "string",
+            "minLength": 1
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effort": {
+            "type": "string",
+            "minLength": 1
+          },
+          "compute": {
+            "enum": [
+              "ECONOMY_READ",
+              "BALANCED_EXEC",
+              "FRONTIER_REASONING"
+            ]
+          },
+          "obligation_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "proof_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "objective": {
+      "enum": [
+        "COST_FIRST",
+        "LATENCY_FIRST",
+        "QUALITY"
+      ]
+    },
+    "planned_cost": {
+      "type": "object",
+      "required": [
+        "estimate_microunits",
+        "unit",
+        "scope",
+        "authorized_ceiling_microunits"
+      ],
+      "properties": {
+        "estimate_microunits": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "unit": {
+          "enum": [
+            "MONEY",
+            "CREDIT_PROXY",
+            "UNKNOWN"
+          ]
+        },
+        "scope": {
+          "enum": [
+            "END_TO_END",
+            "UNKNOWN"
+          ]
+        },
+        "authorized_ceiling_microunits": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

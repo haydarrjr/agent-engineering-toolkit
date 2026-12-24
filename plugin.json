@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "agent-engineering-toolkit",
-  "version": "2.0.1",
-  "description": "AET 2.0.1 provides six skills for repository and Python engineering, MARGOS orchestration, ReThinking instruction audits, plugin authoring and repository simplification.",
+  "version": "2.0.2",
+  "description": "AET 2.0.2 provides six skills for repository and Python engineering, MARGOS orchestration, ReThinking instruction audits, plugin authoring and repository simplification.",
   "author": {
     "name": "Önder Türkan"
   },
@@ -28,8 +28,8 @@
     "com.openai": {
       "interface": {
         "displayName": "Agent Engineering Toolkit",
-        "shortDescription": "AET 2.0.1 engineering skills",
-        "longDescription": "AET 2.0.1 supports repository and Python engineering. Request MARGOS orchestration, ReThinking tailoring, Agent Plugins Author or repo-sculptor explicitly. Check all six installed skills against a verified release.",
+        "shortDescription": "AET 2.0.2 engineering skills",
+        "longDescription": "AET 2.0.2 supports repository and Python engineering. Request MARGOS orchestration, ReThinking tailoring, Agent Plugins Author or repo-sculptor explicitly. Check all six installed skills against a verified release.",
         "developerName": "Önder Türkan",
         "category": "Productivity",
         "capabilities": [],

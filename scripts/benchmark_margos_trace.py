@@ -60,7 +60,7 @@ def _ece(points: list[tuple[float, bool]], bins: int = 5) -> float | None:
 
 def _routing_case(case: Mapping[str, Any]) -> tuple[dict[str, Any], list[tuple[float, bool]], list[float]]:
     provider = core.FixtureReflexProvider(case["answers"])
-    receipt = core.decide(case["state"], provider)
+    receipt = core.decide(case["state"], provider, synthetic=True)
     selected = receipt["selected"]
     gold = case["gold_route"]
     passed = all(selected.get(key) == value for key, value in gold.items())

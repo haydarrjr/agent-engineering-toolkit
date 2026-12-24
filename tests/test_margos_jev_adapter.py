@@ -102,7 +102,7 @@ class JevAdapterTests(unittest.TestCase):
             )
 
     def test_projection_minimizes_host_and_constraint_identity(self):
-        pre=core.policy_pre_evaluate(state())
+        pre=core.policy_pre_evaluate(state(), synthetic=True)
         projected=jev.project_reflex_state(core.build_reflex_request(pre))
         encoded=json.dumps(projected)
         self.assertNotIn('private-host-name',encoded)
@@ -110,12 +110,12 @@ class JevAdapterTests(unittest.TestCase):
         self.assertTrue(projected['authority']['explicit_model_provider_constraint_present'])
 
     def test_payload_uses_only_policy_admissible_choices(self):
-        pre=core.policy_pre_evaluate(state(work_shape={'overlapping_write_scopes':True}))
+        pre=core.policy_pre_evaluate(state(work_shape={'overlapping_write_scopes':True}), synthetic=True)
         payload=jev.build_jev_payload(core.build_reflex_request(pre),core.QUESTION_SET)
         self.assertNotIn('DELEGATED',payload['questions']['coordination_preference']['criteria'])
 
     def test_routing_questions_reference_explicit_state_paths(self):
-        pre=core.policy_pre_evaluate(state())
+        pre=core.policy_pre_evaluate(state(), synthetic=True)
         payload=jev.build_jev_payload(core.build_reflex_request(pre),core.QUESTION_SET)
         self.assertIn('`task.',payload['questions']['coordination_preference']['instructions'])
         self.assertIn('`admissible.compute`',payload['questions']['compute_preference']['instructions'])
@@ -143,7 +143,7 @@ class JevAdapterTests(unittest.TestCase):
         self.assertNotIn("state.candidates", encoded)
 
     def test_policy_restricted_jev_result_still_validates(self):
-        pre=core.policy_pre_evaluate(state(work_shape={'overlapping_write_scopes':True}))
+        pre=core.policy_pre_evaluate(state(work_shape={'overlapping_write_scopes':True}), synthetic=True)
         provider=jev.JevReflexProvider(api_key='test-key',transport=lambda b,k,p,t: fake_response(p))
         result=provider.evaluate(core.build_reflex_request(pre),core.QUESTION_SET)
         validated=core.validate_reflex_result(result,pre)
@@ -155,7 +155,7 @@ class JevAdapterTests(unittest.TestCase):
         def transport(base,key,payload,timeout):
             seen.update({'base':base,'key':key,'payload':payload,'timeout':timeout})
             return fake_response(payload)
-        pre=core.policy_pre_evaluate(state())
+        pre=core.policy_pre_evaluate(state(), synthetic=True)
         provider=jev.JevReflexProvider(api_key='test-key',transport=transport)
         result=provider.evaluate(core.build_reflex_request(pre),core.QUESTION_SET)
         validated=core.validate_reflex_result(result,pre)
@@ -167,7 +167,7 @@ class JevAdapterTests(unittest.TestCase):
         self.assertEqual(seen['key'],'test-key')
 
     def test_pinned_matching_calibration_binding_is_recognized(self):
-        pre=core.policy_pre_evaluate(state())
+        pre=core.policy_pre_evaluate(state(), synthetic=True)
         provider=jev.JevReflexProvider(
             api_key='test-key',
             model='jev-1.13.0',
@@ -180,7 +180,7 @@ class JevAdapterTests(unittest.TestCase):
         self.assertIn('calibration_binding_sha256',result['provider'])
 
     def test_alias_response_can_bind_to_versioned_pinned_model(self):
-        pre=core.policy_pre_evaluate(state())
+        pre=core.policy_pre_evaluate(state(), synthetic=True)
         binding=calibration_binding('jev-1.13.0')
         provider=jev.JevReflexProvider(
             api_key='test-key',
@@ -193,7 +193,7 @@ class JevAdapterTests(unittest.TestCase):
         self.assertEqual(result['provider']['response_model'],'jev-1.13.0')
 
     def test_alias_or_changed_binding_is_stale(self):
-        pre=core.policy_pre_evaluate(state())
+        pre=core.policy_pre_evaluate(state(), synthetic=True)
         binding=calibration_binding('jev-latest')
         provider=jev.JevReflexProvider(
             api_key='test-key',
@@ -209,7 +209,9 @@ class JevAdapterTests(unittest.TestCase):
         def transport(*args):
             nonlocal called; called=True
             raise AssertionError('network should not run')
-        receipt=core.decide(state(),jev.JevReflexProvider(api_key='',transport=transport))
+        provider=jev.JevReflexProvider(api_key='',transport=transport)
+        provider.synthetic_fixture=True
+        receipt=core.decide(state(),provider, synthetic=True)
         self.assertFalse(called)
         self.assertEqual(receipt['provider']['status'],'NOT_CONFIGURED')
         self.assertEqual(receipt['selected']['coordination'],'DIRECT')
@@ -218,7 +220,9 @@ class JevAdapterTests(unittest.TestCase):
     def test_transport_error_is_bounded(self):
         def transport(*args):
             raise jev.JevAdapterError('synthetic failure')
-        receipt=core.decide(state(),jev.JevReflexProvider(api_key='test-key',transport=transport))
+        provider=jev.JevReflexProvider(api_key='test-key',transport=transport)
+        provider.synthetic_fixture=True
+        receipt=core.decide(state(),provider, synthetic=True)
         self.assertEqual(receipt['provider']['kind'],'typesafe-jev')
         self.assertEqual(receipt['provider']['status'],'ERROR')
         self.assertEqual(receipt['selected']['coordination'],'DIRECT')
@@ -234,7 +238,7 @@ class JevAdapterTests(unittest.TestCase):
                 return response
             return fake_response(payload)
 
-        pre = core.policy_pre_evaluate(state())
+        pre = core.policy_pre_evaluate(state(), synthetic=True)
         provider = jev.JevReflexProvider(
             api_key='test-key',
             max_attempts=2,
@@ -249,7 +253,8 @@ class JevAdapterTests(unittest.TestCase):
 
     def test_reflex_assisted_decision_preserves_user_constraint(self):
         provider=jev.JevReflexProvider(api_key='test-key',transport=lambda b,k,p,t: fake_response(p))
-        receipt=core.decide(state(),provider)
+        provider.synthetic_fixture=True
+        receipt=core.decide(state(),provider, synthetic=True)
         self.assertEqual(receipt['selected']['coordination'],'TRANSFER')
         self.assertEqual(receipt['selected']['compute'],'ECONOMY_READ')
         self.assertEqual(receipt['selected']['role'],'SCOUT')
