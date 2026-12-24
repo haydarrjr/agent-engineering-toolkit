@@ -1,0 +1,45 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/hooks.schema.json",
+  "hooks": {
+    "SessionStart": [
+      {
+        "command": "python3",
+        "args": [
+          "${PLUGIN_ROOT}/hooks/session_bootstrap.py",
+          "--state-dir",
+          "${PLUGIN_DATA}"
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "command": "python3",
+        "args": [
+          "${PLUGIN_ROOT}/hooks/pre_tool_guard.py",
+          "--state-dir",
+          "${PLUGIN_DATA}"
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "command": "python3",
+        "args": [
+          "${PLUGIN_ROOT}/hooks/post_tool_entropy_gate.py",
+          "--state-dir",
+          "${PLUGIN_DATA}"
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "command": "python3",
+        "args": [
+          "${PLUGIN_ROOT}/hooks/stop_verification_gate.py",
+          "--state-dir",
+          "${PLUGIN_DATA}"
+        ]
+      }
+    ]
+  }
+}

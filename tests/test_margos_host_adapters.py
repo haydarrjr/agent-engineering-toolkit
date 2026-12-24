@@ -74,7 +74,8 @@ class MargosHostAdapterTests(unittest.TestCase):
         validate_leaf("margos-scout", re.sub(r"^description: .+$", lambda _: 'description: "Scout: bounded"',
                                              source, flags=re.M))
 
-    def test_no_mcp_runtime_is_added(self):
-        self.assertFalse((ROOT/'mcp.json').exists())
+    def test_mcp_is_local_stdio_skills_server_only(self):
+        doc=json.loads((ROOT/'mcp.json').read_text(encoding='utf-8'))
+        for server in doc['mcpServers'].values(): self.assertEqual(server['type'],'stdio')
 
 if __name__=='__main__': unittest.main()

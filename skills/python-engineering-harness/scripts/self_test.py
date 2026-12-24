@@ -1,22 +1,9 @@
 #!/usr/bin/env python3
+"""Thin wrapper: delegates to scripts/aet_core.py (AET 2.0)."""
+import sys
 from pathlib import Path
-import subprocess, sys, tempfile
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+from aet_core import ALL_SKILLS, main_cli
 
-HERE = Path(__file__).resolve().parent
-
-def run(*args):
-    return subprocess.run([sys.executable, *map(str, args)], text=True, capture_output=True, check=True)
-
-def main():
-    run(HERE / 'repo_index.py', HERE.parent)
-    run(HERE / 'impact_analysis.py', 'Python', '--root', HERE.parent)
-    with tempfile.NamedTemporaryFile('w', suffix='.log', delete=False) as f:
-        f.write('pkg/mod.py:12: failure\n')
-        name = f.name
-    out = run(HERE / 'fault_localize.py', name)
-    assert 'pkg/mod.py' in out.stdout
-    Path(name).unlink(missing_ok=True)
-    print('python-engineering-harness self-test: PASS')
-
-if __name__ == '__main__':
-    main()
+if __name__ == "__main__":
+    raise SystemExit(main_cli(["python-self-test", *sys.argv[1:]]))

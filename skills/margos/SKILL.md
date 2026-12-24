@@ -1,6 +1,6 @@
 ---
 name: margos
-description: "Use only when the user explicitly requests MARGOS to coordinate host-native subagents, choose compute tiers, or govern delegation and runtime boundaries."
+description: "Orchestrate high-risk, multi-file or ambiguous repository tasks with AST pre-scouting, Sense-Before-Act receipts, isolated scout/worker delegation and Context/Verification Governors. Use only when explicitly requested for changes spanning subsystems. Do not use for single-file edits with obvious local scope (use software-craft or python-engineering-harness)."
 ---
 
 # MARGOS
@@ -48,3 +48,9 @@ evidence/Policy floor. The optional semantic provider may select unresolved
 verifier work only after deterministic ValueOfCall admission; it never ranks findings or changes
 evidence state. The host must dispatch exactly the mandatory plus selected
 optional operation IDs, then bind readback/proof receipts into the ledger.
+
+## MARGOS 1.3 observation discipline
+
+Before delegating, run [ast_prescout.py](scripts/ast_prescout.py) for a zero-token module, signature, import-graph and test map. Record a Sense-Before-Act receipt that satisfies [the schema](references/sense-before-act-schema.json): sensor roll call, conflict receipt, gap map, cross-source dedup and isolation decision. The Context Governor does not start the worker while a field is missing.
+
+Isolation Gate: with three or fewer affected files and no independent parallel subsystem, keep `delegate_to_subagent` false. A delegated worker edits only `allowed_write_paths` and has no web tools.

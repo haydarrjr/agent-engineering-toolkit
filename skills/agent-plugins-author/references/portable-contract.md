@@ -1,6 +1,6 @@
 # Portable contract
 
-Production uses the published Agent Plugins 1.0.0 root plugin.json and immediate skills/<name>/SKILL.md directories. The schema is closed; keep native fields, hooks and client configuration out of portable metadata. Optional portable MCP belongs in root mcp.json when intentionally included and must match the manifest schema version.
+AET 2.0 uses Agent Plugins 1.1.0: a root hooks.json may carry placeholders only in args, never in command. Earlier packages used the published 1.0.0 root plugin.json and immediate skills/<name>/SKILL.md directories. The schema is closed; keep native fields, hooks and client configuration out of portable metadata. Optional portable MCP belongs in root mcp.json when intentionally included and must match the manifest schema version.
 
 Follow Agent Skills constraints (name matches directory, 1-64 lowercase alphanumeric/hyphen characters without consecutive hyphens; nonempty description at most 1024 characters). Additional host-specific frontmatter must be generated for that host rather than pollute portable authority. Local style budgets are warnings. Use a real YAML parser when arbitrary YAML is in scope; a limited offline scanner cannot prove arbitrary YAML conformance.
 

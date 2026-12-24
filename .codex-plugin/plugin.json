@@ -1,7 +1,7 @@
 {
   "name": "agent-engineering-toolkit",
-  "version": "1.6.2",
-  "description": "AET 1.6.2 offers repository and Python engineering, MARGOS orchestration, ReThinking audits, plugin authoring and installation checks.",
+  "version": "2.0.0",
+  "description": "AET 2.0.0 offers repository and Python engineering, deterministic Python minimization, MARGOS orchestration, ReThinking auto-tailoring, runtime hooks, plugin authoring and the explicit repo-sculptor pipeline.",
   "author": {
     "name": "Önder Türkan"
   },
@@ -11,15 +11,15 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "Agent Engineering Toolkit",
-    "shortDescription": "AET 1.6.2 with five engineering skills and installation checks.",
-    "longDescription": "AET 1.6.2 supports repository and Python engineering. Request MARGOS orchestration, ReThinking audits or Agent Plugins Author explicitly. Check all five installed skills against a verified release.",
+    "shortDescription": "AET 2.0.0 with six engineering skills, runtime hooks and installation checks.",
+    "longDescription": "AET 2.0.0 supports repository and Python engineering. Request MARGOS orchestration, ReThinking tailoring, Agent Plugins Author or repo-sculptor explicitly. Check all six installed skills against a verified release.",
     "developerName": "Önder Türkan",
     "category": "Productivity",
     "capabilities": [],
     "defaultPrompt": [
       "Use $software-craft for cross-language repository engineering when no narrower skill applies.",
       "Use $python-engineering-harness for Python repository work.",
-      "Use $margos for explicit host-native orchestration; use $rethinking or $agent-plugins-author only when explicitly requested."
+      "Use $margos for explicit host-native orchestration; use $rethinking, $agent-plugins-author or $repo-sculptor only when explicitly requested."
     ]
   }
 }

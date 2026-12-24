@@ -42,7 +42,7 @@ class InstallationTests(unittest.TestCase):
                                  "--expected-version", self.portable["version"]],
                                 capture_output=True, text=True, check=True)
         self.assertEqual(result.stdout.count("implicit allowed"), 2)
-        self.assertEqual(result.stdout.count("explicit only"), 3)
+        self.assertEqual(result.stdout.count("explicit only"), 4)
         self.assertEqual(before, self.adapter.read_bytes())
         self.assertFalse((self.cache / "SOURCE-MANIFEST.json").exists())
         with self.assertRaises(ValueError):

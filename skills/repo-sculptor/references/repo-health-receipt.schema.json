@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RepoHealthReceipt",
+  "type": "object",
+  "required": ["toolkit_version", "orchestrator", "sense_before_act", "optimization_delta", "verification_governor"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "toolkit_version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "orchestrator": { "const": "repo-sculptor" },
+    "sense_before_act": {
+      "type": "object",
+      "required": ["sensor_roll_call", "conflicts_resolved", "remaining_gaps"],
+      "properties": {
+        "sensor_roll_call": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "conflicts_resolved": { "type": "integer", "minimum": 0 },
+        "remaining_gaps": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "optimization_delta": {
+      "type": "object",
+      "required": [
+        "python_files_scanned", "python_net_loc_before", "python_net_loc_after",
+        "net_loc_reduction_pct", "dead_symbols_removed", "wrapper_classes_flattened",
+        "unused_dependencies_removed", "duplicate_configs_consolidated",
+        "agents_md_lines_before", "agents_md_lines_after", "skill_routing_overlaps_remaining"
+      ],
+      "additionalProperties": { "type": "number" }
+    },
+    "verification_governor": {
+      "type": "object",
+      "required": ["mandatory_by_policy", "commands_executed", "all_passed"],
+      "properties": {
+        "mandatory_by_policy": { "const": true },
+        "commands_executed": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "all_passed": { "type": "boolean" }
+      }
+    }
+  }
+}

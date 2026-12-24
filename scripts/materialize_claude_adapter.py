@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPLICIT = {"margos", "rethinking", "agent-plugins-author"}
+EXPLICIT = {"margos", "rethinking", "agent-plugins-author", "repo-sculptor"}
 BUILDER = ROOT / "skills/agent-plugins-author/scripts/build_package.py"
 spec = importlib.util.spec_from_file_location("aet_package_builder", BUILDER)
 package_builder = importlib.util.module_from_spec(spec)
@@ -26,7 +26,7 @@ def expected_package(root, source_manifest=None, target="claude"):
     ensure(target in {"claude", "copilot"}, "unsupported adapter target")
     _, snapshot = package_builder.source_snapshot(root, source_manifest)
     portable = json.loads(snapshot["plugin.json"])
-    ensure(portable.get("$schema") == "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+    ensure(portable.get("$schema") == "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
            "unexpected portable schema")
     native = {k: portable[k] for k in ("name", "version", "description", "author", "homepage", "repository", "license")
               if k in portable}
@@ -52,8 +52,8 @@ def expected_package(root, source_manifest=None, target="claude"):
     ensure(EXPLICIT <= found, "missing explicit-only skill")
     # Preserve the full-package evaluation helpers and reference/fixture context.
     for name, data in snapshot.items():
-        if name.startswith(("scripts/", "docs/", "provenance/", "tests/fixtures/")) or name in (
-                "LICENSE", "NOTICE", "README.md", "CHANGELOG.md"):
+        if name.startswith(("scripts/", "docs/", "provenance/", "tests/fixtures/", "hooks/")) or name in (
+                "LICENSE", "NOTICE", "README.md", "CHANGELOG.md", "hooks.json", "mcp.json"):
             files[Path(name)] = data
         if target == "copilot" and name.startswith("com.github.copilot/agents/"):
             files[Path(name.removeprefix("com.github.copilot/"))] = data
