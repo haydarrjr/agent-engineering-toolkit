@@ -78,6 +78,7 @@ jobs:
         run: |
           python -m pip install 'jsonschema==4.25.1'
           python -m unittest discover -s tests -p test_upstream_profiles.py
+          python -m unittest discover -s tests -p test_local_schema_profiles.py
           python scripts/refresh_agent_plugins.py --profile-probe "$RUNNER_TEMP/aet-reference" --profile-version 1.0.0 --schema-dir provenance/schemas/1.0.0
           python scripts/refresh_agent_plugins.py --profile-probe "$RUNNER_TEMP/aet-runtime" --profile-version 1.1.0 --schema-dir provenance/schemas/1.1.0
       - name: Check native Claude source parity
@@ -105,8 +106,36 @@ jobs:
             dist/aet-runtime-1.1-*.zip
             dist/SHA256SUMS
 
-  release:
+  installed-package:
     needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: aet-source-${{ github.sha }}
+          path: dist
+      - name: Verify the exact Linux-built archives on this OS
+        shell: bash
+        env:
+          PYTHONUTF8: '1'
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          python -c "import hashlib, pathlib; d=pathlib.Path('dist'); lines=(d/'SHA256SUMS').read_text().splitlines(); assert len(lines)==2 and all(hashlib.sha256((d/n).read_bytes()).hexdigest()==h for h,n in (line.split() for line in lines))"
+          python -m zipfile -e dist/agent-engineering-toolkit-*.zip dist/installed
+          python -m zipfile -e dist/aet-runtime-1.1-*.zip dist/runtime
+          python scripts/validate_installation.py dist/installed --reference dist/installed
+          python -B -m unittest discover -s dist/runtime/tests -p test_mcp_skills_protocol.py -v
+
+  release:
+    needs: [validate, installed-package]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

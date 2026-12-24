@@ -32,6 +32,12 @@
 - Native Claude Code source adapter and exact upstream observation
 - Real host/model holdout measurements remain to be collected before behavioral promotion
 
+## 2.0 — skills-first plus opt-in runtime
+- Six skills including an explicit repository simplification workflow
+- Immutable Marketplace 1.0 and runtime 1.1 schema pins; separate 2.0.1 artifacts
+- Published beta Skills MCP resource protocol and scoped native hook evidence in the opt-in runtime
+- Inert ReThinking proposals; source and packaged acceptance distinguished from host installation
+
 ## Near term
 - Collect explicit live-provider routing and Context Reflex evidence before promoting Reflex beyond experimental
 - Collect external install reports across compatible hosts
