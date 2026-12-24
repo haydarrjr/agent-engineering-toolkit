@@ -11,15 +11,17 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "Agent Engineering Toolkit",
-    "shortDescription": "AET 2.0.1 engineering skills and installation checks.",
+    "shortDescription": "AET 2.0.1 engineering skills",
     "longDescription": "AET 2.0.1 supports repository and Python engineering. Request MARGOS orchestration, ReThinking tailoring, Agent Plugins Author or repo-sculptor explicitly. Check all six installed skills against a verified release.",
     "developerName": "Önder Türkan",
     "category": "Productivity",
     "capabilities": [],
     "defaultPrompt": [
-      "Use $software-craft for cross-language repository engineering when no narrower skill applies.",
-      "Use $python-engineering-harness for Python repository work.",
-      "Use $margos for explicit host-native orchestration; use $rethinking, $agent-plugins-author or $repo-sculptor only when explicitly requested."
-    ]
+      "Use $software-craft to review this repository.",
+      "Use $python-engineering-harness to diagnose a failing Python test.",
+      "Use $rethinking to audit our project instructions and propose changes."
+    ],
+    "logo": "./assets/aet.svg",
+    "composerIcon": "./assets/aet.svg"
   }
 }

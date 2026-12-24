@@ -81,6 +81,16 @@ class RepositoryTests(unittest.TestCase):
         errors, _, unknown = aet_core.SkillDesignValidator.validate(ROOT)
         self.assertEqual((errors, unknown), ([], []))
 
+    def test_marketplace_listing_icon_and_prompts(self):
+        import xml.etree.ElementTree as ET
+        plugin = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
+        interface = plugin["extensions"]["com.openai"]["interface"]
+        self.assertLessEqual(len(interface["shortDescription"]), 30)
+        self.assertTrue(all(len(p) <= 128 for p in interface["defaultPrompt"]))
+        for key in ("composerIcon", "logo"):
+            svg = ET.parse(ROOT / interface[key]).getroot()
+            self.assertEqual(svg.get("viewBox"), "0 0 96 96")
+
     def test_mcp_manifest(self):
         data = json.loads((ROOT / "profiles/portable-1.1/mcp.json").read_text(encoding="utf-8"))
         self.assertEqual(PluginSchemaValidator.mcp_errors(ROOT, data), [])

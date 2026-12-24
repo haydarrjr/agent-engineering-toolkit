@@ -748,6 +748,19 @@ def validate_repository(root: Path) -> tuple[list[str], str]:
         "plugin description version drift",
     )
 
+    listing = codex_manifest.get("interface", {})
+    for key, ceiling in (("displayName", 30), ("shortDescription", 30), ("longDescription", 4000),
+                         ("developerName", 80)):
+        val = listing.get(key)
+        check(isinstance(val, str) and 0 < len(val) <= ceiling, f"OpenAI listing {key} exceeds its host budget or is empty")
+    prompts = listing.get("defaultPrompt", [])
+    check(isinstance(prompts, list) and len(prompts) <= 3 and all(isinstance(p, str) and 0 < len(p) <= 128
+                                                                  for p in prompts)
+          and len(set(prompts)) == len(prompts), "OpenAI starter prompt count, uniqueness or length")
+    for key in ("logo", "composerIcon"):
+        check(listing.get(key) == "./assets/aet.svg" and (root / "assets/aet.svg").is_file(),
+              f"missing packaged OpenAI {key}")
+
     pyproject = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
     check(pyproject.get("project", {}).get("version") == version, "pyproject version mismatch")
     cff = (root / "CITATION.cff").read_text(encoding="utf-8")

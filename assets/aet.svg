@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96" role="img" aria-label="Agent Engineering Toolkit">
+  <rect width="96" height="96" rx="20" fill="#12283f"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M16 62L34 30l18 32M23 51h22" stroke="#e8f3f7" stroke-width="7"/>
+    <path d="M54 34h24M54 48h17M54 62h24" stroke="#68dbcd" stroke-width="6"/>
+  </g>
+</svg>
