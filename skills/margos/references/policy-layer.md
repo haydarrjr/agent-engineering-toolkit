@@ -2,6 +2,8 @@
 
 Policy is deterministic, local, and authoritative over routing admissibility. It runs before Reflex and again after composition.
 
+Policy must admit only exact operation IDs with proven native model/effort, remaining cumulative budget, comparable evidence, disjoint work and explicit cost/speed/quality objective. Missing proof or cost means DIRECT; unmet mandatory reasoning/independent evidence means HALT. A cheaper equivalent operation needs no provider call.
+
 Policy may:
 - remove delegation when subagent capability is not proven;
 - remove parallel delegation when scopes overlap, mutable state is shared, or concurrency is unproven;

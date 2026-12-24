@@ -9,13 +9,12 @@ MARGOS is an explicit, model/provider-agnostic orchestrator for optional computa
 
 ## Orchestrate
 
-1. Bind the requested outcome, write ownership, verification obligation, and hard authority boundaries.
-2. Inspect the effective host surface before delegation. Missing subagent or per-child model capability falls back to direct execution; never claim a child or model ran without host evidence.
-3. Apply deterministic Policy first. External-effect uncertainty, missing authority, overlapping writes, or unproven host capabilities may remove routes or halt execution before any Reflex evaluation.
-4. When more than one safe route remains, use the smallest sufficient compute tier. Reflex judgment may rank only Policy-admissible routes and never expands permission, evidence strength, or host capability.
-5. Treat the root model selected in the UI as the parent session, not as a blanket child-model constraint. Obey an explicit user instruction that all work, or a named subtask, must use a specific model/provider.
-6. Integrate child results at the root, run the verification needed for the requested outcome, and reconcile unknown external effects before retrying.
-7. When context allocation matters, build the smallest evidence-sufficient derived Context View. Never omit Policy-protected constraints, unresolved effects, contradictions, or active verification evidence; canonical evidence remains unchanged.
+1. Bind outcome, authority, verification obligations and task-wide remaining budget. Default to **DIRECT / COST_FIRST**, not parallelism. Expensive or independent quality/speed work is a separate explicit user choice.
+2. Before any native child creation, use [margos_decide.py](scripts/margos_decide.py) with actual host controls, exact parent/child model and reasoning bindings, cumulative counters, and an end-to-end execution opportunity. Unknown or absent evidence means DIRECT. A mandatory obligation the root cannot satisfy means HALT and escalate/ask, not an invented stronger tier.
+3. Only a production proposal with an eligible concrete operation and dispatch plan can authorize a child in this workflow. Use [margos_dispatch.py](scripts/margos_dispatch.py) to register against the original route/candidate/authority and reserve before each native spawn. No plan-only or label-only handoff; use direct execution if the host cannot maintain these checks.
+4. Bind observed native execution identity and usage readback. A mismatch blocks further dispatch and disqualifies that child result. Missing cost accounting blocks further cost-first dispatch; report unknown, not a savings estimate. No silent fallback to another model.
+5. Preserve the explicit user model/provider constraint; do not silently modify settings. Select only within Policy-approved cost or explicitly approved speed/quality candidates. No same-binding child merely to partition a routine task.
+6. Integrate and verify at the root; canonical evidence remains unchanged. Use bounded context, never omit protected constraints, unresolved effects, contradictions or active verification evidence, and close children when their obligation ends. Do not claim independent criticism that did not execute or retry external effects before reconciliation.
 
 Load only the reference that owns the current decision:
 
@@ -30,6 +29,7 @@ Load only the reference that owns the current decision:
 - [verification governor](references/verification-governor.md) for independent unresolved findings, bounded verifier budgets, one-batched Noul admission, exact selective dispatch, and ledger-protected final reports.
 - [model routing](references/model-routing.md) for compute tiers and escalation/de-escalation signals.
 - [Codex host adapter](references/host-codex.md) when Codex native subagents are available.
+- [Claude Code host adapter](references/host-claude.md) when that native client is available.
 - [Copilot/VS Code host adapter](references/host-copilot.md) when GitHub Copilot custom agents or VS Code subagents are available.
 - [host boundaries](references/host-boundaries.md) for capability evidence, explicit model constraints, or profile changes.
 - [external effects](references/external-effects.md) for destructive, production, credentialed, or irreversible mutations.
@@ -49,8 +49,8 @@ verifier work only after deterministic ValueOfCall admission; it never ranks fin
 evidence state. The host must dispatch exactly the mandatory plus selected
 optional operation IDs, then bind readback/proof receipts into the ledger.
 
-## MARGOS 1.3 observation discipline
+## MARGOS observation discipline
 
-Before delegating, run [ast_prescout.py](scripts/ast_prescout.py) for an offline AST module and signature map, static import candidates and test filename hints. Reading its output still consumes context. Record a Sense-Before-Act receipt that satisfies [the schema](references/sense-before-act-schema.json): sensor roll call, conflict receipt, gap map, cross-source dedup and isolation decision. The orchestrator must check required receipt fields and resolve material gaps before dispatch; the schema is not host-enforced by itself.
+For repository mapping when needed and cheaper than reading large inputs, run [ast_prescout.py](scripts/ast_prescout.py) for an offline AST module and signature map, static import candidates and test filename hints. Reading its output still consumes context. For material decisions, record a Sense-Before-Act receipt that satisfies [the schema](references/sense-before-act-schema.json): sensor roll call, conflict receipt, gap map, cross-source dedup and isolation decision. The orchestrator must check required receipt fields and resolve material gaps before dispatch; the schema is not host-enforced by itself.
 
-Isolation Gate: with three or fewer affected files and no independent parallel subsystem, keep `delegate_to_subagent` false. A delegated worker edits only `allowed_write_paths` Restrict its tools using native host capabilities when available and verify that restriction; a prompt alone is not a permissions boundary.
+An isolation receipt is necessary where scopes cross but never sufficient to dispatch. Keep direct ownership for obvious local work regardless of file count. A delegated worker edits only `allowed_write_paths` Restrict its tools using native host capabilities when available and verify that restriction; a prompt alone is not a permissions boundary.

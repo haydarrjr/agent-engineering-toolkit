@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from dataclasses import dataclass
 from typing import Any, Mapping
 
@@ -36,6 +37,13 @@ class ValueOfCallDecision:
     cache_lookup_status: str
     policy_fallback: str
     calibration_status: str
+    cost_basis: str = "UNKNOWN"
+    cost_evidence_id: str = ""
+    objective: str = "COST_FIRST"
+    jev_incremental_cost_microunits: float = 0.0
+    jev_cost_budget_microunits: float = 0.0
+    cost_unit: str = "UNKNOWN"
+    scope_evidence_id: str = ""
 
     @property
     def admitted(self) -> bool:
@@ -58,14 +66,33 @@ class ValueOfCallDecision:
             "cache_lookup_status": self.cache_lookup_status,
             "policy_fallback": self.policy_fallback,
             "calibration_status": self.calibration_status,
+            "cost_basis": self.cost_basis,
+            "cost_evidence_id": self.cost_evidence_id,
+            "objective": self.objective,
+            "jev_incremental_cost_microunits": self.jev_incremental_cost_microunits,
+            "jev_cost_budget_microunits": self.jev_cost_budget_microunits,
+            "cost_unit": self.cost_unit,
+            "scope_evidence_id": self.scope_evidence_id,
         }
 
 
-def _cost(candidate: Mapping[str, Any]) -> Mapping[str, float]:
+COST_KEYS = ("latency_ms_p50", "latency_ms_p95", "model_tokens", "money_microunits", "retrieval_bytes", "verification_cost_units")
+
+
+def _nonnegative(value: Any) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
+        raise ValueError("cost must be a finite nonnegative number")
+    return float(value)
+
+
+def _cost(candidate: Mapping[str, Any]) -> Mapping[str, float | None]:
     raw = candidate.get("cost", {})
-    return {key: float(raw.get(key, 0.0)) for key in (
-        "latency_ms_p50", "latency_ms_p95", "model_tokens", "money_microunits", "retrieval_bytes", "verification_cost_units"
-    )}
+    if not isinstance(raw, Mapping):
+        raise ValueError("candidate cost must be an object")
+    result = {key: None if raw.get(key) is None else _nonnegative(raw[key]) for key in COST_KEYS}
+    if result["latency_ms_p50"] is not None and result["latency_ms_p95"] is not None and result["latency_ms_p50"] > result["latency_ms_p95"]:
+        raise ValueError("latency p50 cannot exceed p95")
+    return result
 
 
 def normalize_opportunity(raw: Mapping[str, Any] | None) -> dict[str, Any] | None:
@@ -93,6 +120,11 @@ def normalize_opportunity(raw: Mapping[str, Any] | None) -> dict[str, Any] | Non
             "role": candidate.get("role"),
             "host_capability_proof": str(candidate.get("host_capability_proof", "")),
             "cost": cost,
+            "children": candidate.get("children", []),
+            "parent_binding": candidate.get("parent_binding"),
+            "escalations": candidate.get("escalations", 0),
+            "equivalence_proof_id": str(candidate.get("equivalence_proof_id") or "").strip(),
+            "quality_gain_proof_id": str(candidate.get("quality_gain_proof_id") or "").strip(),
         })
     opportunity_id = str(raw.get("opportunity_id", "")).strip()
     fallback = str(raw.get("fallback_operation_id", "")).strip()
@@ -100,18 +132,88 @@ def normalize_opportunity(raw: Mapping[str, Any] | None) -> dict[str, Any] | Non
         raise ValueError("execution opportunity requires IDs")
     if fallback not in ids:
         raise ValueError("fallback_operation_id must identify a candidate")
+    basis = raw.get("cost_basis", "UNKNOWN")
+    objective = raw.get("objective", "COST_FIRST")
+    if basis not in {"MEASURED", "CALIBRATED", "SYNTHETIC", "UNKNOWN"} or objective not in {"COST_FIRST", "LATENCY_FIRST", "QUALITY"}:
+        raise ValueError("unknown cost basis or objective")
     return {
         "schema_version": OPPORTUNITY_VERSION,
         "opportunity_id": opportunity_id,
         "fallback_operation_id": fallback,
         "candidates": normalized,
-        "critical_path": bool(raw.get("critical_path", True)),
-        "host_can_exploit_result": bool(raw.get("host_can_exploit_result", False)),
-        "jev_latency_budget_ms": max(0.0, float(raw.get("jev_latency_budget_ms", 0.0))),
-        "jev_cost_budget_microunits": max(0.0, float(raw.get("jev_cost_budget_microunits", 0.0))),
-        "cost_model_version": str(raw.get("cost_model_version", "margos-cost/v1")),
+        "critical_path": raw.get("critical_path", True) is not False,
+        "host_can_exploit_result": raw.get("host_can_exploit_result") is True,
+        "jev_latency_budget_ms": _nonnegative(raw.get("jev_latency_budget_ms", 0.0)),
+        "jev_cost_budget_microunits": _nonnegative(raw.get("jev_cost_budget_microunits", 0.0)),
+        "cost_basis": basis,
+        "cost_scope": raw.get("cost_scope", "UNKNOWN"),
+        "cost_unit": raw.get("cost_unit", "UNKNOWN"),
+        "scope_evidence_id": str(raw.get("scope_evidence_id") or "").strip(),
+        "cost_evidence_id": str(raw.get("cost_evidence_id") or "").strip(),
+        "objective": objective,
+        "objective_approved": raw.get("objective_approved") is True,
+        "max_total_cost_microunits": _nonnegative(raw.get("max_total_cost_microunits", 0.0)),
+        "jev_incremental_cost_microunits": _nonnegative(raw.get("jev_incremental_cost_microunits", 0.0)),
+        "cost_model_version": str(raw.get("cost_model_version") or ""),
         "cache_lookup_status": str(raw.get("cache_lookup_status", "NOT_CHECKED")),
     }
+
+
+def _signed_savings(fallback, candidate):
+    return {key: fallback["cost"][key] - candidate["cost"][key] for key in COST_KEYS}
+
+
+def _sort_key(item, objective):
+    cost = item["cost"]
+    if objective == "LATENCY_FIRST":
+        return (cost["latency_ms_p95"], cost["money_microunits"], cost["model_tokens"], item["operation_id"])
+    return (cost["money_microunits"], cost["model_tokens"], cost["latency_ms_p95"], item["operation_id"])
+
+
+def _eligible(normalized, fallback, candidate, *, with_call=True, semantic_pending=False):
+    saving = _signed_savings(fallback, candidate)
+    incremental = normalized["jev_incremental_cost_microunits"] if with_call else 0.0
+    latency_budget = normalized["jev_latency_budget_ms"] if with_call else 0.0
+    objective = normalized["objective"]
+    # Cost-first must pay the cost of the additional call, not just move cost elsewhere.
+    if objective == "COST_FIRST":
+        return (saving["money_microunits"] > incremental and saving["model_tokens"] >= 0
+                and (not normalized["critical_path"] or saving["latency_ms_p95"] >= latency_budget))
+    if not normalized["objective_approved"]:
+        return False
+    if candidate["cost"]["money_microunits"] + incremental > normalized["max_total_cost_microunits"]:
+        return False
+    if objective == "LATENCY_FIRST":
+        return saving["latency_ms_p95"] > latency_budget
+    # Quality mode requires evidence of incremental verification/quality value, not mere fanout.
+    return bool(candidate["quality_gain_proof_id"])
+
+
+def _cost_evidence_present(normalized, synthetic):
+    return (normalized["cost_basis"] in ({"SYNTHETIC"} if synthetic else {"MEASURED", "CALIBRATED"})
+            and bool(normalized["cost_evidence_id"] and normalized["cost_model_version"] and normalized["scope_evidence_id"])
+            and normalized["cost_scope"] == "END_TO_END"
+            and normalized["cost_unit"] in {"MONEY", "CREDIT_PROXY"}
+            and normalized["host_can_exploit_result"]
+            and all(item["host_capability_proof"] and all(value is not None for value in item["cost"].values())
+                    for item in normalized["candidates"]))
+
+
+def admit_operations(opportunity, *, synthetic=False, require_equivalence=True):
+    """Economic filter for deterministic equivalent alternatives, independent of JEV budget.
+
+    Host adapter must validate capability, equivalence, and cost evidence IDs before dispatch.
+    """
+    normalized = normalize_opportunity(opportunity)
+    if normalized is None or not _cost_evidence_present(normalized, synthetic):
+        return ()
+    fallback = next(item for item in normalized["candidates"]
+                    if item["operation_id"] == normalized["fallback_operation_id"])
+    eligible = [item for item in normalized["candidates"] if item != fallback
+                and (not require_equivalence or item["equivalence_proof_id"] or
+                     (normalized["objective"] == "QUALITY" and item["quality_gain_proof_id"]))
+                and _eligible(normalized, fallback, item, with_call=False, semantic_pending=not require_equivalence)]
+    return tuple(item["operation_id"] for item in sorted(eligible, key=lambda item: _sort_key(item, normalized["objective"])))
 
 
 def evaluate_value_of_call(
@@ -120,72 +222,78 @@ def evaluate_value_of_call(
     policy_sufficient: bool = False,
     provider_enabled: bool = True,
     calibration_status: str = "UNKNOWN",
+    synthetic: bool = False,
 ) -> ValueOfCallDecision:
+    normalized = normalize_opportunity(opportunity)
+    fallback = None
+    eligible = []
+    savings = {}
+    if normalized is not None:
+        fallback = next(item for item in normalized["candidates"]
+                        if item["operation_id"] == normalized["fallback_operation_id"])
     if not provider_enabled:
         reason, detail = "SKIP_DISABLED", "Reflex provider is disabled or not configured."
     elif policy_sufficient:
         reason, detail = "SKIP_POLICY_SUFFICIENT", "Deterministic Policy fixes the route or execution must halt."
-    elif opportunity is None:
-        reason, detail = "SKIP_NO_AVOIDABLE_OPERATION", "No concrete not-yet-executed operation is bound to this decision."
+    elif normalized is None:
+        reason, detail = "SKIP_NO_AVOIDABLE_OPERATION", "No concrete operation is bound to this decision."
+    elif not normalized["host_can_exploit_result"] or not all(item["host_capability_proof"] for item in normalized["candidates"]):
+        reason, detail = "SKIP_HOST_CANNOT_EXPLOIT_RESULT", "Execution capability is not demonstrated."
+    elif len(normalized["candidates"]) <= 1:
+        reason, detail = "SKIP_NO_AVOIDABLE_OPERATION", "No alternate executable operation."
+    elif normalized["cache_lookup_status"] == "HIT":
+        reason, detail = "SKIP_CACHE_HIT", "A validated decision is already available."
+    elif calibration_status != "CALIBRATED_FOR_FROZEN_SUITE" or not _cost_evidence_present(normalized, synthetic):
+        reason, detail = "SKIP_UNCALIBRATED_VALUE_MODEL", "Missing measured/calibrated cost or calibration evidence."
+    elif (normalized["jev_cost_budget_microunits"] <= 0
+          or not 0 < normalized["jev_incremental_cost_microunits"] <= normalized["jev_cost_budget_microunits"]):
+        reason, detail = "SKIP_BUDGET", "The incremental call cost must fit a positive monetary budget."
+    elif normalized["jev_latency_budget_ms"] <= 0:
+        reason, detail = "SKIP_LATENCY_BUDGET", "Positive call latency budget required."
+    elif normalized["objective"] != "COST_FIRST" and (not normalized["objective_approved"] or normalized["max_total_cost_microunits"] <= 0):
+        reason, detail = "SKIP_BUDGET", "Non-cost-first objective needs explicit approval and total cost ceiling."
     else:
-        normalized = normalize_opportunity(opportunity)
-        assert normalized is not None
-        candidates = normalized["candidates"]
-        fallback_id = normalized["fallback_operation_id"]
-        fallback = next(item for item in candidates if item["operation_id"] == fallback_id)
-        alternatives = [item for item in candidates if item["operation_id"] != fallback_id]
-        if not normalized["host_can_exploit_result"]:
-            reason, detail = "SKIP_HOST_CANNOT_EXPLOIT_RESULT", "Host capability proof does not show how the answer changes execution."
-        elif not alternatives:
-            reason, detail = "SKIP_NO_AVOIDABLE_OPERATION", "The opportunity has no alternate executable operation."
+        alternatives = [item for item in normalized["candidates"] if item != fallback]
+        best = min(alternatives, key=lambda item: _sort_key(item, normalized["objective"]))
+        eligible = [item for item in alternatives if _eligible(normalized, fallback, item)]
+        if eligible:
+            best = min(eligible, key=lambda item: _sort_key(item, normalized["objective"]))
+            reason, detail = "CALL_REFLEX", "An executable alternative fits calibrated evidence and the approved objective's cost constraints."
         else:
-            best = min(alternatives, key=lambda item: item["cost"]["latency_ms_p95"])
-            saving = {key: max(0.0, fallback["cost"][key] - best["cost"][key]) for key in fallback["cost"]}
-            materially_different = any(value > 0 for value in saving.values())
-            if not materially_different:
-                reason, detail = "SKIP_NO_MATERIAL_VALUE_DELTA", "All executable candidates have equivalent cost vectors."
-            elif normalized["cache_lookup_status"] == "HIT":
-                reason, detail = "SKIP_CACHE_HIT", "A validated decision is already available for this canonical request."
-            elif normalized["jev_latency_budget_ms"] <= 0 or saving["latency_ms_p95"] <= normalized["jev_latency_budget_ms"]:
-                reason, detail = "SKIP_LATENCY_BUDGET", "The maximum latency saving cannot pay the declared JEV budget."
-            elif calibration_status in {"STALE", "UNCALIBRATED"}:
-                reason, detail = "SKIP_UNCALIBRATED_VALUE_MODEL", "No calibration is bound to this opportunity contract."
-            else:
-                reason, detail = "CALL_REFLEX", "A concrete executable alternative has calibrated material value-of-call."
-            if reason == "CALL_REFLEX":
-                return ValueOfCallDecision(
-                    "CALL_REFLEX", reason, detail, normalized["opportunity_id"], fallback_id, fallback_id,
-                    tuple(item["operation_id"] for item in alternatives), saving,
-                    normalized["jev_latency_budget_ms"], True, normalized["critical_path"],
-                    normalized["cache_lookup_status"], fallback_id, calibration_status,
-                )
-            return ValueOfCallDecision(
-                "SKIP", reason, detail, normalized["opportunity_id"], fallback_id, fallback_id,
-                tuple(item["operation_id"] for item in alternatives), saving,
-                normalized["jev_latency_budget_ms"], normalized["host_can_exploit_result"], normalized["critical_path"],
-                normalized["cache_lookup_status"], fallback_id, calibration_status,
-            )
-    if opportunity is None:
+            reason, detail = "SKIP_NO_MATERIAL_VALUE_DELTA", "No alternate route covers the call cost within the approved objective."
+        savings = _signed_savings(fallback, best)
+    if normalized is None:
         return ValueOfCallDecision("SKIP", reason, detail, "UNBOUND", None, None, (), {}, 0.0, False, False, "NOT_CHECKED", "POLICY_FALLBACK", calibration_status)
-    normalized = normalize_opportunity(opportunity)
-    assert normalized is not None
     fallback_id = normalized["fallback_operation_id"]
-    fallback = next(item for item in normalized["candidates"] if item["operation_id"] == fallback_id)
-    return ValueOfCallDecision("SKIP", reason, detail, normalized["opportunity_id"], fallback_id, fallback_id, tuple(), {key: 0.0 for key in fallback["cost"]}, normalized["jev_latency_budget_ms"], normalized["host_can_exploit_result"], normalized["critical_path"], normalized["cache_lookup_status"], fallback_id, calibration_status)
+    return ValueOfCallDecision(
+        "CALL_REFLEX" if reason == "CALL_REFLEX" else "SKIP", reason, detail,
+        normalized["opportunity_id"], fallback_id, fallback_id,
+        tuple(item["operation_id"] for item in eligible), savings,
+        normalized["jev_latency_budget_ms"], normalized["host_can_exploit_result"],
+        normalized["critical_path"], normalized["cache_lookup_status"], fallback_id, calibration_status,
+        normalized["cost_basis"], normalized["cost_evidence_id"], normalized["objective"],
+        normalized["jev_incremental_cost_microunits"], normalized["jev_cost_budget_microunits"],
+        normalized["cost_unit"], normalized["scope_evidence_id"],
+    )
 
 
 def choose_sufficient_candidate(
     opportunity: Mapping[str, Any],
     probabilities: Mapping[str, float],
     threshold: float,
+    *,
+    admitted_operation_ids: tuple[str, ...] | list[str] | None = None,
 ) -> dict[str, Any]:
-    """Choose the cheapest candidate that clears a calibrated semantic threshold."""
+    """Choose a sufficient admitted operation or retain the deterministic fallback."""
     normalized = normalize_opportunity(opportunity)
     assert normalized is not None
-    eligible = [
-        item for item in normalized["candidates"]
-        if float(probabilities.get(item["operation_id"], 0.0)) >= threshold
-    ]
+    fallback = next(item for item in normalized["candidates"]
+                    if item["operation_id"] == normalized["fallback_operation_id"])
+    allowed = set(admitted_operation_ids or ())
+    eligible = [item for item in normalized["candidates"]
+                if item["operation_id"] in allowed
+                and probabilities.get(item["operation_id"], 0.0) >= threshold
+                and all(value is not None for value in item["cost"].values())]
     if not eligible:
-        eligible = [item for item in normalized["candidates"] if item["operation_id"] == normalized["fallback_operation_id"]]
-    return min(eligible, key=lambda item: (item["cost"]["latency_ms_p95"], item["cost"]["model_tokens"], item["operation_id"]))
+        return fallback
+    return min(eligible, key=lambda item: _sort_key(item, normalized["objective"]))

@@ -2,6 +2,14 @@
 
 All notable project changes are documented here.
 
+## [2.0.2] - 2026-12-24
+
+- MARGOS Policy v3 defaults to cost-first direct work. Child plans require native model/effort capability, cumulative budget, comparable measured/calibrated evidence and a concrete incremental benefit. Mandatory reasoning/independent-review debt must be satisfied or halted.
+- Replace fabricated production cost rankings with verified-scope operations and signed economic deltas. Separate latency/quality objectives; require explicit ceilings. Zero or unknown paid decision budget and stale calibration skip optional Reflex calls.
+- Add session-bound registration, one-time preflight and exact host readback; mismatch blocks further dispatch, unknown cost remains unknown.
+- Generate optional project-local Codex and Claude Code role configurations without overwriting existing files. Keep all six skills, the Agent Plugins 1.0 Marketplace root and the optional 1.1 runtime distribution.
+- Synthetic fixture admission remains non-executable. No live agent execution, subscription quota savings, or native installation is asserted.
+
 ## [2.0.1] - 2026-12-24
 
 - Restore the 1.0.0 Marketplace source; publish an opt-in 1.1.0 local runtime ZIP with the same six skills. Build, validate and checksum both from the same reviewed revision.

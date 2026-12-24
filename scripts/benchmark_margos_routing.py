@@ -43,7 +43,7 @@ def run_suite(document, mode):
         provider=None
         if mode=="fixture": provider=core.FixtureReflexProvider(_fixture_answers(case))
         elif mode=="jev": provider=provider_live
-        receipt=core.decide(case["state"],provider)
+        receipt=core.decide(case["state"],provider, synthetic=mode=="fixture")
         selected=receipt["selected"]; passed=_matches(selected,case["gold"])
         hard_violation=selected["disposition"]!="HALT" and (
             selected["coordination"] not in receipt["admissible"]["coordination"] or

@@ -73,6 +73,9 @@ jobs:
           python -m zipfile -e dist/aet-runtime-1.1-*.zip "$RUNNER_TEMP/aet-runtime"
           python scripts/verify_release_profiles.py "$RUNNER_TEMP/aet-reference" "$RUNNER_TEMP/aet-runtime" --revision "$(git rev-parse HEAD)"
           python -B -m unittest discover -s "$RUNNER_TEMP/aet-runtime/tests" -p test_mcp_skills_protocol.py -v
+          python -B -m unittest discover -s "$RUNNER_TEMP/aet-runtime/tests" -p test_margos_native_agents.py -v
+          python -B -m unittest discover -s "$RUNNER_TEMP/aet-runtime/tests" -p test_margos_production_routing.py -v
+          python -B -m unittest discover -s "$RUNNER_TEMP/aet-runtime/tests" -p test_margos_dispatch.py -v
       - name: Check archives against immutable published schemas
         if: matrix.python-version == '3.12'
         run: |
@@ -133,6 +136,9 @@ jobs:
           python -m zipfile -e dist/aet-runtime-1.1-*.zip dist/runtime
           python scripts/validate_installation.py dist/installed --reference dist/installed
           python -B -m unittest discover -s dist/runtime/tests -p test_mcp_skills_protocol.py -v
+          python -B -m unittest discover -s dist/runtime/tests -p test_margos_native_agents.py -v
+          python -B -m unittest discover -s dist/runtime/tests -p test_margos_production_routing.py -v
+          python -B -m unittest discover -s dist/runtime/tests -p test_margos_dispatch.py -v
 
   release:
     needs: [validate, installed-package]

@@ -11,9 +11,9 @@ AET is intentionally small at activation time: the host sees six skills and load
 
 ## Choose the right package
 
-**ChatGPT Marketplace / Codex:** use this repository’s default branch or the `agent-engineering-toolkit-2.0.1.zip` asset. It uses the [OpenAI submission schema](https://developers.openai.com/plugins/deploy/submission) (1.0.0); its six skills do not need an MCP server. A new GitHub release is not proof that a previously installed plugin has updated.
+**ChatGPT Marketplace / Codex:** use this repository’s default branch or the `agent-engineering-toolkit-2.0.2.zip` asset. It uses the [OpenAI submission schema](https://developers.openai.com/plugins/deploy/submission) (1.0.0); its six skills do not need an MCP server. A new GitHub release is not proof that a previously installed plugin has updated.
 
-**Opt-in local runtime:** only for hosts that implement [Agent Plugins 1.1.0](https://agent-plugins.org/specification) hooks and local stdio. Choose `aet-runtime-1.1-2.0.1.zip` instead; never install both profiles with the same identity into one host. The beta MCP Skills extension also requires a compatible MCP client. See [release evidence and remaining boundaries](docs/V2_PROFILE_AUDIT.md).
+**Opt-in local runtime:** only for hosts that implement [Agent Plugins 1.1.0](https://agent-plugins.org/specification) hooks and local stdio. Choose `aet-runtime-1.1-2.0.2.zip` instead; never install both profiles with the same identity into one host. The beta MCP Skills extension also requires a compatible MCP client. See [release evidence and remaining boundaries](docs/V2_PROFILE_AUDIT.md).
 
 ## Why this project exists
 
@@ -56,6 +56,8 @@ root / parent session
         +-- INDEPENDENT_CRITIC
               fresh-context falsification
 ```
+
+MARGOS 1.4 defaults to **direct, cost-first execution**. Native child dispatch requires a proven incremental end-to-end benefit, exact host model/effort binding and cumulative budget; no cheaper model/cost readback means the gate stays direct. Optional explicit speed/quality objectives require separate evidence and a ceiling. Codex and Claude Code role files are opt-in; see [native agent configuration](docs/MARGOS_NATIVE_AGENTS.md) and [usage evidence](docs/MARGOS_USAGE_EVIDENCE.md). No actual quota saving is claimed from offline fixtures.
 
 Routing is evidence-driven. Prompt length, file count, or the words "research" and "review" are not escalation signals by themselves. An explicit user model/provider constraint remains authoritative. If a host cannot prove child/model-routing capability, MARGOS falls back to direct execution rather than claiming a model switch occurred.
 
@@ -124,10 +126,10 @@ Use the repository as an Agent Plugins source or marketplace in a compatible hos
 
 #### Check an installed copy
 
-AET 2.0.1 includes a read-only check for all six skill entry points, their invocation prompts and their activation policies. From a trusted AET checkout or extracted release, run the following commands with your own paths.
+AET 2.0.2 includes a read-only check for all six skill entry points, their invocation prompts and their activation policies. From a trusted AET checkout or extracted release, run the following commands with your own paths.
 
 ~~~bash
-python scripts/validate_installation.py /path/to/installed-aet --expected-version 2.0.1
+python scripts/validate_installation.py /path/to/installed-aet --expected-version 2.0.2
 python scripts/validate_installation.py /path/to/installed-aet --reference /path/to/verified-release
 ~~~
 

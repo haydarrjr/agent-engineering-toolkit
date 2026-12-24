@@ -69,7 +69,7 @@ class RepositoryTests(unittest.TestCase):
     def test_repository_validates(self):
         errors, version = aet_core.validate_repository(ROOT)
         self.assertEqual(errors, [])
-        self.assertEqual(version, "2.0.1")
+        self.assertEqual(version, "2.0.2")
 
     def test_wrapper_cli(self):
         result = subprocess.run([sys.executable, str(ROOT / "scripts/validate_repository.py")],

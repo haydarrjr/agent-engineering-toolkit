@@ -1,0 +1,247 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MARGOS adapter supplied native readback",
+  "type": "object",
+  "required": [
+    "host_id",
+    "session_id",
+    "capability_receipt_id",
+    "control_proof_id",
+    "child_id",
+    "role",
+    "provider",
+    "model",
+    "effort",
+    "compute",
+    "obligation_id",
+    "proof_id",
+    "proof_source",
+    "plan_sha256",
+    "operation_id",
+    "native_child_id",
+    "evidence_id",
+    "binding_scope",
+    "binding_changed",
+    "native_status"
+  ],
+  "properties": {
+    "host_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "session_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "capability_receipt_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "control_proof_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "child_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "role": {
+      "enum": [
+        "SCOUT",
+        "WORKER",
+        "VERIFIER",
+        "INDEPENDENT_CRITIC"
+      ]
+    },
+    "provider": {
+      "type": "string",
+      "minLength": 1
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1
+    },
+    "effort": {
+      "type": "string",
+      "minLength": 1
+    },
+    "compute": {
+      "enum": [
+        "ECONOMY_READ",
+        "BALANCED_EXEC",
+        "FRONTIER_REASONING"
+      ]
+    },
+    "obligation_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "proof_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "proof_source": {
+      "const": "HOST_NATIVE"
+    },
+    "synthetic": {
+      "const": false
+    },
+    "plan_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "operation_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "native_child_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "evidence_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "usage": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "input_tokens": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "const": "UNKNOWN"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "output_tokens": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "const": "UNKNOWN"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reasoning_tokens": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "const": "UNKNOWN"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cached_input_tokens": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "const": "UNKNOWN"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "money_microunits": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "const": "UNKNOWN"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "latency_ms": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "const": "UNKNOWN"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "cost_evidence": {
+      "type": "object",
+      "required": [
+        "source",
+        "scope",
+        "complete",
+        "unit",
+        "value",
+        "receipt_id"
+      ],
+      "properties": {
+        "source": {
+          "const": "HOST_NATIVE"
+        },
+        "scope": {
+          "enum": [
+            "CHILD_EXECUTION",
+            "END_TO_END"
+          ]
+        },
+        "complete": {
+          "const": true
+        },
+        "unit": {
+          "enum": [
+            "HOST_USAGE_UNITS",
+            "MONEY",
+            "CREDIT_PROXY"
+          ]
+        },
+        "value": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "receipt_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "binding_scope": {
+      "const": "FULL_CHILD_RUN"
+    },
+    "binding_changed": {
+      "const": false
+    },
+    "native_status": {
+      "const": "COMPLETED"
+    }
+  },
+  "additionalProperties": false
+}

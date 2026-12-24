@@ -52,6 +52,8 @@ def expected_package(root, source_manifest=None, target="claude"):
     ensure(EXPLICIT <= found, "missing explicit-only skill")
     # Preserve the full-package evaluation helpers and reference/fixture context.
     for name, data in snapshot.items():
+        if name == "scripts/materialize_margos_agents.py":
+            continue  # This opt-in generator requires the canonical full-package role sources.
         if name.startswith(("scripts/", "docs/", "provenance/", "tests/fixtures/")) or name in (
                 "LICENSE", "NOTICE", "README.md", "CHANGELOG.md"):
             files[Path(name)] = data

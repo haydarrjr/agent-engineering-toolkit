@@ -1,0 +1,282 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MARGOS actual readback comparison receipt",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "plan_sha256",
+    "child_id",
+    "status",
+    "eligible_for_result",
+    "detail",
+    "actual_usage",
+    "native_child_id",
+    "evidence_id",
+    "consumed_children",
+    "consumed_escalations",
+    "dispatch_blocked",
+    "cost_evidence_status",
+    "cost_evidence",
+    "actual_binding",
+    "planned_cost",
+    "cost_ceiling_exceeded"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "margos-dispatch-result/v1"
+    },
+    "plan_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "child_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "enum": [
+        "MATCHED",
+        "MISMATCH"
+      ]
+    },
+    "eligible_for_result": {
+      "type": "boolean"
+    },
+    "detail": {
+      "type": "string",
+      "minLength": 1
+    },
+    "actual_usage": {
+      "type": "object",
+      "required": [
+        "input_tokens",
+        "output_tokens",
+        "reasoning_tokens",
+        "cached_input_tokens",
+        "money_microunits",
+        "latency_ms"
+      ],
+      "properties": {
+        "input_tokens": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "const": "UNKNOWN"
+            }
+          ]
+        },
+        "output_tokens": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "const": "UNKNOWN"
+            }
+          ]
+        },
+        "reasoning_tokens": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "const": "UNKNOWN"
+            }
+          ]
+        },
+        "cached_input_tokens": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "const": "UNKNOWN"
+            }
+          ]
+        },
+        "money_microunits": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "const": "UNKNOWN"
+            }
+          ]
+        },
+        "latency_ms": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "const": "UNKNOWN"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "native_child_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "evidence_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "consumed_children": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "consumed_escalations": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "dispatch_blocked": {
+      "type": "boolean"
+    },
+    "cost_evidence_status": {
+      "enum": [
+        "COMPLETE",
+        "UNKNOWN",
+        "INCOMPARABLE"
+      ]
+    },
+    "cost_evidence": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "source",
+            "scope",
+            "complete",
+            "unit",
+            "value",
+            "receipt_id"
+          ],
+          "properties": {
+            "source": {
+              "const": "HOST_NATIVE"
+            },
+            "scope": {
+              "enum": [
+                "CHILD_EXECUTION",
+                "END_TO_END"
+              ]
+            },
+            "complete": {
+              "const": true
+            },
+            "unit": {
+              "enum": [
+                "HOST_USAGE_UNITS",
+                "MONEY",
+                "CREDIT_PROXY"
+              ]
+            },
+            "value": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "receipt_id": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "actual_binding": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "effort": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "provider",
+        "model",
+        "effort"
+      ],
+      "additionalProperties": false
+    },
+    "planned_cost": {
+      "type": "object",
+      "required": [
+        "estimate_microunits",
+        "unit",
+        "scope",
+        "authorized_ceiling_microunits"
+      ],
+      "properties": {
+        "estimate_microunits": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "unit": {
+          "enum": [
+            "MONEY",
+            "CREDIT_PROXY",
+            "UNKNOWN"
+          ]
+        },
+        "scope": {
+          "enum": [
+            "END_TO_END",
+            "UNKNOWN"
+          ]
+        },
+        "authorized_ceiling_microunits": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "cost_ceiling_exceeded": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    }
+  },
+  "additionalProperties": false
+}

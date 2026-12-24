@@ -10,7 +10,8 @@ COPILOT=ROOT/'com.github.copilot/agents'
 class MargosHostAdapterTests(unittest.TestCase):
     def test_root_policy_is_provider_agnostic_and_three_layered(self):
         text=(MARGOS/'SKILL.md').read_text(encoding='utf-8').lower()
-        for signal in ('gpt-','claude','anthropic','gemini','typesafe','jev'): self.assertNotIn(signal,text)
+        policy = '\n'.join(line for line in text.splitlines() if 'references/host-claude.md' not in line)
+        for signal in ('gpt-','claude','anthropic','gemini','typesafe','jev'): self.assertNotIn(signal,policy)
         self.assertIn('three layers',text)
         self.assertIn('policy always outranks reflex',text)
         self.assertIn('host-native',text)
