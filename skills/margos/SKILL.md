@@ -14,7 +14,7 @@ MARGOS is an explicit, model/provider-agnostic orchestrator for optional computa
 3. Only a production proposal with an eligible concrete operation and dispatch plan can authorize a child in this workflow. Use [margos_dispatch.py](scripts/margos_dispatch.py) to register against the original route/candidate/authority and reserve before each native spawn. No plan-only or label-only handoff; use direct execution if the host cannot maintain these checks.
 4. Bind observed native execution identity and usage readback. A mismatch blocks further dispatch and disqualifies that child result. Missing cost accounting blocks further cost-first dispatch; report unknown, not a savings estimate. No silent fallback to another model.
 5. Preserve the explicit user model/provider constraint; do not silently modify settings. Select only within Policy-approved cost or explicitly approved speed/quality candidates. No same-binding child merely to partition a routine task.
-6. Integrate and verify at the root; use bounded context and close children when their obligation ends. Do not claim independent criticism that did not execute or retry external effects before reconciliation.
+6. Integrate and verify at the root; canonical evidence remains unchanged. Use bounded context, never omit protected constraints, unresolved effects, contradictions or active verification evidence, and close children when their obligation ends. Do not claim independent criticism that did not execute or retry external effects before reconciliation.
 
 Load only the reference that owns the current decision:
 
