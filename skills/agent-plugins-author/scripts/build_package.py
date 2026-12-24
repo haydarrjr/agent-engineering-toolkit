@@ -9,7 +9,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 MANIFEST = "SOURCE-MANIFEST.json"
-SKIP = {".git", "dist", "build", "__pycache__", ".venv", ".agent-evaluation",
+SKIP = {".git", "dist", "build", "__pycache__", ".venv", ".agent-evaluation", ".aet-tailoring",
         ".pytest_cache", ".mypy_cache", ".ruff_cache", ".vscode", ".idea", ".aet"}
 
 

@@ -69,7 +69,7 @@ class RepositoryTests(unittest.TestCase):
     def test_repository_validates(self):
         errors, version = aet_core.validate_repository(ROOT)
         self.assertEqual(errors, [])
-        self.assertEqual(version, "2.0.0")
+        self.assertEqual(version, "2.0.1")
 
     def test_wrapper_cli(self):
         result = subprocess.run([sys.executable, str(ROOT / "scripts/validate_repository.py")],
@@ -82,7 +82,7 @@ class RepositoryTests(unittest.TestCase):
         self.assertEqual((errors, unknown), ([], []))
 
     def test_mcp_manifest(self):
-        data = json.loads((ROOT / "mcp.json").read_text(encoding="utf-8"))
+        data = json.loads((ROOT / "profiles/portable-1.1/mcp.json").read_text(encoding="utf-8"))
         self.assertEqual(PluginSchemaValidator.mcp_errors(ROOT, data), [])
 
 

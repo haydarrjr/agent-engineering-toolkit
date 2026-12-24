@@ -13,12 +13,15 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+MARKETPLACE_PREFIX = "https://agent-plugins.org/schemas/1.0.0/"
+RUNTIME_PROFILE = Path("profiles/portable-1.1")
 SCHEMA_VERSION = "1.1.0"
 PREFIX = f"https://agent-plugins.org/schemas/{SCHEMA_VERSION}/"
 MANIFEST_FIELDS = frozenset({
     "$schema", "name", "version", "description", "author", "homepage",
     "repository", "license", "keywords", "extensions",
 })
+MANIFEST_1_1_FIELDS = frozenset({"displayName", "privacyPolicyUrl", "termsOfServiceUrl"})
 SKILL_FIELDS = frozenset({
     "name", "description", "license", "compatibility", "metadata", "allowed-tools",
 })
@@ -37,8 +40,7 @@ FM_RE = re.compile(r"\A---\r?\n(.*?)\r?\n---(?:\r?\n|\Z)", re.S)
 SKIP_DIRS = frozenset({".git", "dist", "build", "__pycache__", ".venv", ".agent-evaluation"})
 PLACEHOLDER_RE = re.compile(r"\$\{PLUGIN_(?:ROOT|DATA)\}")
 HOOK_EVENTS = frozenset({
-    "SessionStart", "PreToolUse", "PostToolUse", "Stop",
-    "SubagentStart", "SubagentStop", "Notification", "PreCompact", "UserPromptSubmit",
+    "SessionStart", "PreToolUse", "PostToolUse", "Stop", "UserPromptSubmit",
 })
 SECRET_KEY_RE = re.compile(r"(?i)(authorization|token|secret|password|api[-_]?key|credential|cookie)")
 PLACEHOLDER_VALUE_RE = re.compile(r"(?:Bearer )?\$\{[A-Za-z_][A-Za-z0-9_]*\}")
@@ -389,18 +391,31 @@ def _check_plugin_root_arg(root: Path, value: str, label: str, errors: list[str]
 
 
 class PluginSchemaValidator:
-    """Validates Agent Plugins 1.1.0 plugin.json, hooks.json, and mcp.json."""
+    """Local 1.0/1.1 schema subset plus stricter AET filesystem/config policy.
+
+    Native extensions are opaque namespace objects, not portable semantics.
+    Use pinned published schemas separately for full JSON Schema validation.
+    """
+
+    @staticmethod
+    def _extension_map(value: Any) -> bool:
+        return isinstance(value, dict) and all(isinstance(v, dict) for v in value.values())
 
     @classmethod
-    def mcp_errors(cls, root: Path, data: Any) -> list[str]:
+    def mcp_errors(cls, root: Path, data: Any, expected_prefix: str | None = None) -> list[str]:
         errors: list[str] = []
         root = root.resolve()
         if (
             not isinstance(data, dict)
             or set(data) != {"$schema", "mcpServers"}
-            or data.get("$schema") != PREFIX + "mcp.schema.json"
+            or data.get("$schema") not in {base + "mcp.schema.json" for base in (MARKETPLACE_PREFIX, PREFIX)}
         ):
-            return [f"invalid MCP {SCHEMA_VERSION} envelope"]
+            return ["invalid Agent Plugins MCP envelope"]
+        schema = data["$schema"]
+        if expected_prefix is not None and schema != expected_prefix + "mcp.schema.json":
+            return ["MCP schema must match manifest schema version"]
+        runtime = schema == PREFIX + "mcp.schema.json"
+        extension_fields = {"extensions"} if runtime else set()
         if not isinstance(data["mcpServers"], dict):
             return ["mcpServers must be an object"]
         for name, server in data["mcpServers"].items():
@@ -408,8 +423,10 @@ class PluginSchemaValidator:
                 errors.append(f"{name}: invalid MCP server")
                 continue
             kind = server.get("type")
+            if runtime and "extensions" in server and not cls._extension_map(server["extensions"]):
+                errors.append(f"{name}: extensions must contain namespace objects")
             if kind == "stdio":
-                if set(server) - {"type", "command", "args", "env", "cwd"}:
+                if set(server) - ({"type", "command", "args", "env", "cwd"} | extension_fields):
                     errors.append(f"{name}: unsupported stdio fields")
                 command = server.get("command")
                 if not isinstance(command, str) or not command.strip():
@@ -442,7 +459,7 @@ class PluginSchemaValidator:
                     elif cwd.startswith("./") and not (root / cwd[2:]).resolve().is_relative_to(root):
                         errors.append(f"{name}: escaping cwd")
             elif kind in ("streamable-http", "sse"):
-                if set(server) - {"type", "url", "headers"}:
+                if set(server) - ({"type", "url", "headers"} | extension_fields):
                     errors.append(f"{name}: unsupported remote fields")
                 url = server.get("url")
                 if not isinstance(url, str) or not url.strip():
@@ -474,8 +491,8 @@ class PluginSchemaValidator:
         if data.get("$schema") != PREFIX + "hooks.schema.json":
             errors.append(f"hooks.json must declare Agent Plugins {SCHEMA_VERSION} hooks schema")
         hooks = data.get("hooks")
-        if not isinstance(hooks, dict) or not hooks:
-            errors.append("hooks must be a non-empty object")
+        if not isinstance(hooks, dict):
+            errors.append("hooks must be an object")
             return errors
         for event_name, handlers in hooks.items():
             if event_name not in HOOK_EVENTS:
@@ -488,7 +505,7 @@ class PluginSchemaValidator:
                 if not isinstance(handler, dict):
                     errors.append(f"{label}: handler must be an object")
                     continue
-                if set(handler) - {"command", "args", "env", "timeout", "matcher"}:
+                if set(handler) - {"command", "args", "extensions"}:
                     errors.append(f"{label}: unsupported handler fields")
                 command = handler.get("command")
                 if not isinstance(command, str) or not command.strip():
@@ -508,19 +525,8 @@ class PluginSchemaValidator:
                     else:
                         for arg in args:
                             _check_plugin_root_arg(root, arg, label, errors)
-                if "env" in handler and (
-                    not _safe_config_map(handler["env"])
-                    or set(handler["env"]) & {"PLUGIN_ROOT", "PLUGIN_DATA"}
-                ):
-                    errors.append(f"{label}: invalid or credential-bearing environment")
-                if "timeout" in handler and (
-                    isinstance(handler["timeout"], bool)
-                    or not isinstance(handler["timeout"], (int, float))
-                    or handler["timeout"] <= 0
-                ):
-                    errors.append(f"{label}: timeout must be a positive number")
-                if "matcher" in handler and not isinstance(handler["matcher"], str):
-                    errors.append(f"{label}: matcher must be a string")
+                if "extensions" in handler and not cls._extension_map(handler["extensions"]):
+                    errors.append(f"{label}: extensions must contain namespace objects")
         return errors
 
     @classmethod
@@ -537,14 +543,22 @@ class PluginSchemaValidator:
             return [f"invalid plugin.json: {exc}"], warnings
         if not isinstance(data, dict):
             return ["plugin.json must be an object"], warnings
-        if set(data) - MANIFEST_FIELDS:
-            errors.append("nonportable manifest fields: " + ", ".join(sorted(set(data) - MANIFEST_FIELDS)))
-        if data.get("$schema") != PREFIX + "plugin.schema.json":
-            errors.append(f"production manifest must declare Agent Plugins {SCHEMA_VERSION}")
+        schema = data.get("$schema")
+        if schema == MARKETPLACE_PREFIX + "plugin.schema.json":
+            expected_prefix = MARKETPLACE_PREFIX
+        elif schema == PREFIX + "plugin.schema.json":
+            expected_prefix = PREFIX
+        else:
+            expected_prefix = None
+            errors.append("unsupported Agent Plugins manifest schema")
+        extra_fields = MANIFEST_1_1_FIELDS if expected_prefix == PREFIX else set()
+        unexpected = set(data) - (MANIFEST_FIELDS | extra_fields)
+        if unexpected:
+            errors.append("nonportable manifest fields: " + ", ".join(sorted(unexpected)))
         name = data.get("name")
         if not isinstance(name, str) or len(name) > 64 or not PLUGIN_NAME_RE.fullmatch(name):
             errors.append("invalid plugin name")
-        for key in ("version", "description", "homepage", "repository", "license"):
+        for key in ("version", "description", "homepage", "repository", "license", *sorted(extra_fields)):
             if key in data and not isinstance(data[key], str):
                 errors.append(f"{key} must be a string")
         if "author" in data and (not _string_map(data["author"]) or set(data["author"]) - {"name", "email", "url"}):
@@ -554,8 +568,7 @@ class PluginSchemaValidator:
         ):
             errors.append("keywords must be strings")
         if "extensions" in data and (
-            not isinstance(data["extensions"], dict)
-            or not all(isinstance(v, dict) for v in data["extensions"].values())
+            not cls._extension_map(data["extensions"])
         ):
             errors.append("extensions must contain namespace objects")
         skills = root / "skills"
@@ -573,12 +586,14 @@ class PluginSchemaValidator:
                 errors.append("invalid mcp.json path")
             else:
                 try:
-                    errors.extend(cls.mcp_errors(root, read_json(mcp)))
+                    errors.extend(cls.mcp_errors(root, read_json(mcp), expected_prefix))
                 except (ValueError, OSError) as exc:
                     errors.append(f"invalid mcp.json: {exc}")
         hooks = root / "hooks.json"
         if hooks.exists() or hooks.is_symlink():
-            if not hooks.is_file() or hooks.is_symlink():
+            if data.get("$schema") == MARKETPLACE_PREFIX + "plugin.schema.json":
+                errors.append("portable hooks require an explicit 1.1 runtime profile")
+            elif not hooks.is_file() or hooks.is_symlink():
                 errors.append("invalid hooks.json path")
             else:
                 try:
@@ -689,7 +704,7 @@ def validate_repository(root: Path) -> tuple[list[str], str]:
     plugin = json.loads((root / "plugin.json").read_text(encoding="utf-8"))
     version = str(plugin.get("version", ""))
     check(plugin.get("license") == "Apache-2.0", "plugin license must be Apache-2.0")
-    check(plugin.get("$schema") == PREFIX + "plugin.schema.json", "portable schema mismatch")
+    check(plugin.get("$schema") == MARKETPLACE_PREFIX + "plugin.schema.json", "OpenAI Marketplace source must use 1.0.0")
     check(plugin.get("name") == "agent-engineering-toolkit", "plugin name mismatch")
     check(re.fullmatch(r"\d+\.\d+\.\d+", version) is not None, "plugin version must be semver")
     check((root / "LICENSE").is_file(), "missing LICENSE")
@@ -768,8 +783,16 @@ def validate_repository(root: Path) -> tuple[list[str], str]:
 
     plugin_errors, _ = PluginSchemaValidator.validate(root)
     errors.extend(plugin_errors)
-    check((root / "hooks.json").is_file(), "Agent Plugins 1.1.0 hooks.json missing")
-    check((root / "mcp.json").is_file(), "SEP-2640 mcp.json missing")
+    for name in ("hooks.json", "mcp.json", ".mcp.json", "hooks/hooks.json"):
+        check(not (root / name).exists(), f"runtime discovery must be opt-in, not in the Marketplace root: {name}")
+    for name, validator in (("hooks.json", PluginSchemaValidator.hooks_errors),
+                            ("mcp.json", PluginSchemaValidator.mcp_errors)):
+        try:
+            errors.extend(validator(root, read_json(root / RUNTIME_PROFILE / name)))
+        except (OSError, ValueError) as exc:
+            errors.append(f"invalid optional runtime component {name}: {exc}")
+    check(plugin.get("extensions", {}).get("com.openai") == {"interface": codex_manifest.get("interface")},
+          "OpenAI portable presentation and compatibility adapter differ")
     check((root / "scripts/mcp_skills_server.py").is_file(), "SEP-2640 scripts/mcp_skills_server.py missing")
 
     agent_root = root / "com.github.copilot/agents"
@@ -983,7 +1006,7 @@ def validate_host_adapters(root: Path) -> list[str]:
     if worker.is_file():
         check("allowed_write_paths" in worker.read_text(encoding="utf-8"), "margos-worker must enforce allowed_write_paths")
 
-    mcp_path = root / "mcp.json"
+    mcp_path = root / RUNTIME_PROFILE / "mcp.json"
     if mcp_path.is_file():
         try:
             mcp_doc = read_json(mcp_path)

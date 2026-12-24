@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Read-only source inventory. Never infer live host discovery from a file."""
 import argparse
+import hashlib
 import json
 import re
 import subprocess
 from collections import defaultdict
 from pathlib import Path
 
-SKIP = {".git", "dist", "build", "__pycache__", ".venv", ".agent-evaluation"}
+SKIP = {".aet-tailoring", ".git", "dist", "build", "__pycache__", ".venv", ".agent-evaluation"}
 SIGNALS = [
     ("blanket-reading", re.compile(r"(?i)read\s+(all|every)\s+.*(file|doc)")),
     ("approval-pause", re.compile(r"(?i)(ask|request).*(approval|confirmation).*(before|prior)")),
@@ -111,11 +112,7 @@ PREREAD = re.compile(r"(?i)\b(read|review|load)\s+(all|every|the entire)\b.*\b(f
 VERIFY_LOOP = re.compile(r"(?i)(every|each)\s+(line|change|edit).*\b(all|full|entire)\b.*\btests?\b|\b(\d+|three|twice)\s+times\b.*\btests?\b|\btests?\b.*\b(\d+|three|twice)\s+times\b")
 LAZY_PROCEDURE = re.compile(r"(?i)\b(release|deploy|publish|migration|changelog)\b")
 COMMAND = re.compile(r"`((?:python3?|uv|pytest|npm|pnpm|yarn|cargo|go|make|ruff|ty|tox)\b[^`]*)`")
-INSTRUCTION_FILES = ("AGENTS.md", "CLAUDE.md", ".github/copilot-instructions.md")
-PREREAD_FIX = "Read only the documents whose path pattern matches the files you change (see the table below)."
-VERIFY_FIX = "While editing run only the affected module's unit test; run the full suite once, immediately before completion."
-SAFE_AUTONOMY = "Run local, non-production tests, linters and AST analysis commands without asking, and iterate on failures."
-STOP_BOUNDARY = "Stop and ask, with evidence, before destructive git or data operations, public API contract breaks, or conflicting product requirements."
+INSTRUCTION_FILES = ("AGENTS.md", "AGENTS.override.md", "CLAUDE.md", "CLAUDE.local.md", ".github/copilot-instructions.md")
 
 
 def slugify(text):
@@ -125,8 +122,17 @@ def slugify(text):
 def split_sections(text):
     """Return (preamble_lines, [(heading, [lines])]) split on markdown headings."""
     preamble, sections, current = [], [], None
+    fence = None
     for line in text.splitlines():
-        if re.match(r"#{1,6}\s", line):
+        marker = re.match(r"^\s{0,3}(`{3,}|~{3,})", line)
+        was_fenced = fence is not None
+        if marker:
+            token = marker[1]
+            if fence is None:
+                fence = token
+            elif token[0] == fence[0] and len(token) >= len(fence):
+                fence = None
+        if not was_fenced and not marker and re.match(r"#{1,6}\s", line):
             if current is not None:
                 sections.append(current)
             current = (re.sub(r"^#+\s*", "", line).strip(), [])
@@ -147,6 +153,8 @@ def build_plan(root):
         path = root / name
         if not path.is_file():
             continue
+        if path.is_symlink() or not path.resolve().is_relative_to(root):
+            raise ValueError(f"unsafe source: {name}")
         text = path.read_text(encoding="utf-8")
         plan["sources"].append({"path": name, "lines": len(text.splitlines())})
         preamble, sections = split_sections(text)
@@ -173,56 +181,74 @@ def build_plan(root):
     return plan
 
 
-def clean_line(line):
-    if PREREAD.search(line):
-        return PREREAD_FIX
-    if VERIFY_LOOP.search(line):
-        return VERIFY_FIX
-    return line
+def write_proposal(root, files):
+    """Write to a non-discoverable stage. Refuse to replace differing existing files."""
+    stage = root / ".aet-tailoring"
+    for name, content in files.items():
+        target = stage / name
+        if not target.resolve().is_relative_to(root) or any(
+                p.is_symlink() for p in (target, *target.parents) if p != root):
+            raise ValueError(f"unsafe proposal path: {name}")
+        if target.exists() and (not target.is_file() or target.read_bytes() != content.encode("utf-8")):
+            raise ValueError(f"proposal already exists with different content: {name}; move it aside first")
+    for name, content in files.items():
+        target = stage / name
+        if not target.exists():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with target.open("x", encoding="utf-8", newline="\n") as f:
+                f.write(content)
+    return sorted((stage / name).relative_to(root).as_posix() for name in files)
 
 
 def tailor(root):
+    """Compile a review-only proposal; never change effective project instructions."""
     root = root.resolve()
     plan = build_plan(root)
-    written = []
-    domain_rows, skill_rows = [], []
-    for name in INSTRUCTION_FILES:
+    plan["scope"] = "Root host instruction candidates only; audit nested instructions separately before activation."
+    files, domain_rows, skill_rows = {}, [], []
+    for source in plan["sources"]:
+        name = source["path"]
         path = root / name
-        if not path.is_file():
-            continue
-        _, sections = split_sections(path.read_text(encoding="utf-8"))
-        for heading, lines in sections:
-            content = "\n".join(clean_line(l) for l in lines).strip()
+        text = path.read_text(encoding="utf-8")
+        files[f"originals/{name}.txt"] = text
+        preamble, sections = split_sections(text)
+        if any(line.strip() for line in preamble):
+            sections.insert(0, ("Preamble", preamble))
+        for number, (heading, lines) in enumerate(sections, 1):
+            content = "\n".join(lines).strip()
             if not content:
                 continue
-            slug = slugify(heading)
+            # Unique, source-qualified identifiers protect repeated headings across hosts.
+            slug = f"{slugify(name)}-{number}-{slugify(heading)}"
             if LAZY_PROCEDURE.search(heading):
-                target = root / ".agents/skills" / slug / "SKILL.md"
-                desc = f"Use when performing the {heading} procedure for this repository. Do not use for ordinary code changes."
-                body = f"---\nname: {slug}\ndescription: {json.dumps(desc)}\n---\n\n# {heading}\n\n{content}\n"
-                skill_rows.append(f"- {heading}: load `.agents/skills/{slug}/SKILL.md` only when triggered.")
+                target = f"skills/{slug}.md"
+                skill_rows.append(f"- {heading} ({name}): review {target} when triggered.")
             else:
-                target = root / "docs/agents" / f"{slug}.md"
-                body = f"# {heading}\n\n{content}\n"
-                domain_rows.append(f"| {heading} | `docs/agents/{slug}.md` |")
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(body, encoding="utf-8", newline="\n")
-            written.append(target.relative_to(root).as_posix())
-    lines = ["# Repository instructions", "", plan["tier1"]["summary"] or "Keep changes small, verified and in scope.", ""]
-    lines += ["## Verification", ""]
-    cmds = plan["tier1"]["commands"][:8]
-    lines += [f"- `{c}`" for c in cmds] or ["- Use the repository's documented test command."]
-    lines += ["", "## Safe Autonomy", "", SAFE_AUTONOMY, "", "## Stop / Escalation Boundary", "", STOP_BOUNDARY, ""]
-    if domain_rows:
-        lines += ["## Read when relevant", "", "| When changing | Read |", "| --- | --- |", *domain_rows[:30], ""]
-    if skill_rows:
-        lines += ["## On-demand procedures", "", *skill_rows[:15], ""]
-    lines += ["## Definition of done", "", "Requested behavior works, affected tests pass, and unresolved risks are reported.", ""]
-    agents = root / "AGENTS.md"
-    agents.write_text("\n".join(lines[:100]).rstrip() + "\n", encoding="utf-8", newline="\n")
-    written.append("AGENTS.md")
-    return {"status": "TAILORED", "written": sorted(set(written)), "agents_md_lines": min(len(lines), 100),
-            "antipatterns_rewritten": len(plan["antipatterns"])}
+                target = f"guides/{slug}.md"
+                domain_rows.append(f"- {heading} ({name}): review {target} when relevant.")
+            files[target] = f"# {heading}\n\nSource: {name}\n\n{content}\n"
+    lines = ["# Proposed repository instruction map (not active)", "",
+             "Review the source-specific authority and every relocation before applying. Do not replace host-specific policy automatically.", "",
+             "## Verification commands (candidates, not replacements)", ""]
+    lines += [f"- `{c}`" for c in plan["tier1"]["commands"]] or ["- Inspect verified repository test commands."]
+    lines += ["", "## Safe Autonomy", "", "Retain existing host, sandbox and approval boundaries. Propose scoped local checks only where authorized.",
+              "", "## Stop / Escalation Boundary", "", "Retain repository-specific stop and approval rules; resolve conflicts before activation.",
+              "", "## Read when relevant", "", *domain_rows,
+              "", "## On-demand candidate procedures", "", *skill_rows,
+              "", "## Complete source snapshots", "", *[f"- originals/{s['path']}.txt" for s in plan["sources"]]]
+    # Budgets are review targets, not a reason to discard guidance.
+    map_text = "\n".join(lines).rstrip() + "\n"
+    files["AGENTS.proposed.md"] = map_text
+    plan["proposal"] = {"not_active": True, "map_lines": len(map_text.splitlines()),
+                        "within_line_budget": len(map_text.splitlines()) <= 100,
+                        "token_budget": "UNVERIFIED",
+                        "source_sha256": {s["path"]: hashlib.sha256((root / s["path"]).read_bytes()).hexdigest()
+                                          for s in plan["sources"]}}
+    files["TAILORING_PLAN.json"] = json.dumps(plan, indent=2) + "\n"
+    return {"status": "PROPOSAL_WRITTEN", "written": write_proposal(root, files),
+            "agents_md_lines": plan["proposal"]["map_lines"],
+            "antipatterns_requiring_review": len(plan["antipatterns"]),
+            "active_instructions_changed": False, "within_line_budget": plan["proposal"]["within_line_budget"]}
 
 
 def main():
@@ -232,14 +258,13 @@ def main():
     parser.add_argument("--format", choices=("json", "text"), default="json")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--audit", action="store_true", help="read-only inventory (default)")
-    mode.add_argument("--emit-plan", action="store_true", help="write TAILORING_PLAN.json")
-    mode.add_argument("--tailor", action="store_true", help="compile a tiered AGENTS.md and docs/agents/")
+    mode.add_argument("--emit-plan", action="store_true", help="write a staged TAILORING_PLAN.json")
+    mode.add_argument("--tailor", action="store_true", help="compile a nonactivated tiered proposal")
     args = parser.parse_args()
     if args.emit_plan:
         plan = build_plan(args.root)
-        out = args.root.resolve() / "TAILORING_PLAN.json"
-        out.write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8", newline="\n")
-        print(json.dumps({"status": "PLAN_WRITTEN", "path": out.name, "antipatterns": len(plan["antipatterns"])}))
+        written = write_proposal(args.root.resolve(), {"PLAN.json": json.dumps(plan, indent=2) + "\n"})
+        print(json.dumps({"status": "PLAN_WRITTEN", "path": written[0], "antipatterns": len(plan["antipatterns"])}))
         return
     if args.tailor:
         print(json.dumps(tailor(args.root), indent=2))

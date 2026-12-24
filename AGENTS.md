@@ -1,6 +1,6 @@
 # Repository instructions
 
-Portable, skills-first Agent Plugins 1.1.0 package. `plugin.json` and `skills/` are canonical portable sources.
+Marketplace root: skills-first Agent Plugins 1.0.0. The separate 1.1.0 runtime profile is opt-in; never publish its manifest to the Marketplace root. `plugin.json` and `skills/` are canonical portable sources.
 
 ## Verification
 

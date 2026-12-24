@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zero-token AST pre-scout: compact module, signature, import-graph and test map."""
+"""Offline AST pre-scout: compact module, signature, import candidates and test hints."""
 from __future__ import annotations
 
 import argparse
@@ -14,7 +14,8 @@ SKIP = {".git", "venv", ".venv", "build", "dist", "node_modules", "__pycache__",
 def python_files(root: Path) -> list[Path]:
     return sorted(
         p for p in root.rglob("*.py")
-        if not SKIP.intersection(p.relative_to(root).parts)
+        if not SKIP.intersection(p.relative_to(root).parts) and p.is_file()
+        and not p.is_symlink() and p.resolve().is_relative_to(root)
     )
 
 
@@ -45,23 +46,33 @@ def exported(tree: ast.Module) -> list[str]:
     return out
 
 
-def imports_of(tree: ast.Module) -> set[str]:
+def imports_of(tree: ast.Module, package: str) -> set[str]:
+    """Resolve ordinary static imports conservatively; dynamic imports are out of scope."""
     found: set[str] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             found.update(alias.name for alias in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.module:
-            found.add(node.module)
+        elif isinstance(node, ast.ImportFrom):
+            if node.level:
+                parts = package.split(".") if package else []
+                if node.level > len(parts):
+                    continue
+                prefix = parts[:len(parts) - node.level + 1]
+                if node.module:
+                    prefix.append(node.module)
+                base = ".".join(prefix)
+            else:
+                base = node.module or ""
+            if base:
+                found.add(base)
+                found.update(base + "." + alias.name for alias in node.names if alias.name != "*")
     return found
 
 
-def matching_tests(root: Path, path: Path) -> list[str]:
-    stem = path.stem
-    return sorted(
-        t.relative_to(root).as_posix()
-        for t in root.rglob(f"test_{stem}*.py")
-        if not SKIP.intersection(t.relative_to(root).parts)
-    )
+def matching_tests(paths: list[Path], root: Path, path: Path) -> list[str]:
+    return sorted(t.relative_to(root).as_posix()
+                  for t in paths if t.name.startswith(f"test_{path.stem}"))
+
 
 
 def prescout(root: Path) -> dict:
@@ -69,7 +80,9 @@ def prescout(root: Path) -> dict:
     modules: dict[str, dict] = {}
     parsed: dict[str, ast.Module] = {}
     errors: list[str] = []
-    for path in python_files(root):
+    paths = python_files(root)
+    test_paths = [p for p in paths if p.name.startswith("test_")]
+    for path in paths:
         name = module_name(root, path)
         try:
             source = path.read_text(encoding="utf-8")
@@ -77,26 +90,29 @@ def prescout(root: Path) -> dict:
         except (OSError, SyntaxError, UnicodeDecodeError) as exc:
             errors.append(f"{path.relative_to(root).as_posix()}: {exc}")
             continue
+        if name in parsed:
+            errors.append(f"Ambiguous module name: {name}: {path.relative_to(root).as_posix()}")
+            continue
         parsed[name] = tree
         modules[name] = {
             "path": path.relative_to(root).as_posix(),
             "loc": sum(1 for line in source.splitlines() if line.strip()),
             "exports": exported(tree),
-            "tests": matching_tests(root, path),
+            "tests": matching_tests(test_paths, root, path),
         }
     known = set(modules)
     graph: dict[str, list[str]] = {}
     for name, tree in parsed.items():
         deps = set()
-        for imp in imports_of(tree):
-            for candidate in known:
-                if imp == candidate or imp.endswith("." + candidate) or candidate.endswith("." + imp):
-                    if candidate != name:
-                        deps.add(candidate)
+        package = name if modules[name]["path"].endswith("/__init__.py") else name.rpartition(".")[0]
+        for imp in imports_of(tree, package):
+            if imp in known and imp != name:
+                deps.add(imp)
         graph[name] = sorted(deps)
     inbound = Counter(dep for deps in graph.values() for dep in deps)
     return {
         "root": root.name,
+        "evidence_boundary": "Static root-relative module candidates and filename test hints, not runtime import resolution or test coverage.",
         "module_count": len(modules),
         "total_loc": sum(m["loc"] for m in modules.values()),
         "modules": modules,

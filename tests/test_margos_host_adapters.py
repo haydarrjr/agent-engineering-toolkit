@@ -75,7 +75,7 @@ class MargosHostAdapterTests(unittest.TestCase):
                                              source, flags=re.M))
 
     def test_mcp_is_local_stdio_skills_server_only(self):
-        doc=json.loads((ROOT/'mcp.json').read_text(encoding='utf-8'))
+        doc=json.loads((ROOT/'profiles/portable-1.1/mcp.json').read_text(encoding='utf-8'))
         for server in doc['mcpServers'].values(): self.assertEqual(server['type'],'stdio')
 
 if __name__=='__main__': unittest.main()

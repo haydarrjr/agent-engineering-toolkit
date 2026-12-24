@@ -62,7 +62,7 @@ class BM25:
 
 
 def candidates(prompt: str, skills: dict) -> list[str]:
-    mentioned = {n for n in skills if f"${n}" in prompt}
+    mentioned = {n for n in skills if re.search(r"(?<![\w$])\$" + re.escape(n) + r"(?![\w-])", prompt)}
     return [n for n in skills if n not in EXPLICIT_SKILLS or n in mentioned]
 
 

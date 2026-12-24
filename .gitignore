@@ -22,3 +22,6 @@ build/
 
 # Local agent evaluation evidence (never publish private traces)
 .agent-evaluation/
+
+# Local inactive ReThinking proposals may contain private project policy
+.aet-tailoring/

@@ -5,9 +5,15 @@
 
 **Agent Engineering Toolkit (AET)** is an open-source, skills-first engineering plugin for agent-assisted software development. It combines focused repository engineering, a Python-specific engineering harness, explicit host-native MARGOS orchestration, provider-neutral, evidence-driven repository instruction audits, and Agent Plugins authoring/validation in one portable package.
 
-AET is intentionally small at activation time: the host sees five narrow skills and loads detailed references, client adapters, or scripts only when the task needs them.
+AET is intentionally small at activation time: the host sees six skills and loads detailed references, client adapters, or scripts only when the task needs them.
 
 > AET is an independent open-source project. It is not an OpenAI or GitHub product and is not endorsed by either company.
+
+## Choose the right package
+
+**ChatGPT Marketplace / Codex:** use this repository’s default branch or the `agent-engineering-toolkit-2.0.1.zip` asset. It uses the [OpenAI submission schema](https://developers.openai.com/plugins/deploy/submission) (1.0.0); its six skills do not need an MCP server. A new GitHub release is not proof that a previously installed plugin has updated.
+
+**Opt-in local runtime:** only for hosts that implement [Agent Plugins 1.1.0](https://agent-plugins.org/specification) hooks and local stdio. Choose `aet-runtime-1.1-2.0.1.zip` instead; never install both profiles with the same identity into one host. The beta MCP Skills extension also requires a compatible MCP client. See [release evidence and remaining boundaries](docs/V2_PROFILE_AUDIT.md).
 
 ## Why this project exists
 
@@ -24,6 +30,7 @@ The project is designed for real maintainer work: implementation, debugging, tes
 | `margos` | explicit only | Host-native subagent orchestration, compute-tier routing, ownership, and runtime/effect boundaries |
 | `rethinking` | explicit only | Audit and repair repository instruction surfaces against applicable provider and host guidance |
 | `agent-plugins-author` | explicit only | Author, audit, port, validate, package, and reconcile portable Agent Plugins |
+| `repo-sculptor` | explicit only | Coordinate an evidence-based repository simplification review and scoped changes |
 
 Explicit-only skills do not activate merely because a repository contains agent configuration.
 
@@ -117,10 +124,10 @@ Use the repository as an Agent Plugins source or marketplace in a compatible hos
 
 #### Check an installed copy
 
-AET 2.0.0 includes a read-only check for all six skill entry points, their invocation prompts and their activation policies. From a trusted AET checkout or extracted release, run the following commands with your own paths.
+AET 2.0.1 includes a read-only check for all six skill entry points, their invocation prompts and their activation policies. From a trusted AET checkout or extracted release, run the following commands with your own paths.
 
 ~~~bash
-python scripts/validate_installation.py /path/to/installed-aet --expected-version 2.0.0
+python scripts/validate_installation.py /path/to/installed-aet --expected-version 2.0.1
 python scripts/validate_installation.py /path/to/installed-aet --reference /path/to/verified-release
 ~~~
 

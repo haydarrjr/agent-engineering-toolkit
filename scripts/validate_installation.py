@@ -54,6 +54,10 @@ def validate(root, expected_version=None, reference=None):
         require(not (root / part).is_symlink(), f"unexpected symbolic link: {part}")
     portable = read_object(root / "plugin.json")
     codex = read_object(root / ".codex-plugin/plugin.json")
+    require(portable.get("$schema") == "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+            "this check requires the 1.0.0 Marketplace profile")
+    for component in ("hooks.json", "mcp.json", ".mcp.json", "hooks/hooks.json"):
+        require(not (root / component).exists(), f"unexpected runtime component: {component}")
     version = portable.get("version")
     require(portable.get("name") == "agent-engineering-toolkit" and
             isinstance(version, str) and re.fullmatch(r"\d+\.\d+\.\d+", version), "invalid AET identity")

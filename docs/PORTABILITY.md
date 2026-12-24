@@ -2,6 +2,8 @@
 
 AET targets portable Agent Plugins 1.0 for the canonical plugin surface. The root `plugin.json` and immediate `skills/` children remain portable authority.
 
+The optional local runtime ZIP is an alternate projection of the same revision. Its root 1.1.0 manifest discovers hooks and a local MCP server; neither the Marketplace profile nor the native Claude/Copilot adapters register them. Host-native hook payloads are not interchangeable. See the [audit and evidence matrix](V2_PROFILE_AUDIT.md).
+
 ## Codex
 
 `.codex-plugin/plugin.json` is a native adapter, and `.agents/plugins/marketplace.json` is the repository-scoped Codex catalog. MARGOS uses native subagent/model controls only when the effective host exposes them. AET does not install project or global profiles merely to force orchestration.
@@ -41,4 +43,4 @@ Compatibility claims are bounded:
 - a delegated child run requires runtime evidence;
 - the exact model selected by a host `auto` policy requires runtime readback.
 
-The project avoids absolute developer paths, credentials, machine-local state, hidden dependency installation, MCP configuration, and background orchestration daemons.
+The project avoids absolute developer paths, credentials, machine-local state, hidden dependency installation, implicit remote MCP connections, and background orchestration daemons.

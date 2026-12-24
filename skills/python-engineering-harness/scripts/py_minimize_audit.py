@@ -24,7 +24,8 @@ MIN_CLONE_LINES = 8
 
 
 def python_files(root: Path) -> list[Path]:
-    return sorted(p for p in root.rglob("*.py") if not SKIP.intersection(p.relative_to(root).parts))
+    return sorted(p for p in root.rglob("*.py") if not SKIP.intersection(p.relative_to(root).parts)
+                  and p.is_file() and not p.is_symlink() and p.resolve().is_relative_to(root))
 
 
 def is_test_file(rel: str) -> bool:
@@ -45,7 +46,9 @@ def load_pyproject(root: Path) -> dict:
 def min_python_minor(requires: str | None) -> int | None:
     if not requires:
         return None
-    match = re.search(r">=\s*3\.(\d+)", requires)
+    if not isinstance(requires, str) or not re.fullmatch(r">=\s*3\.\d+(?:\.\d+)?(?:\s*,\s*(?:<|<=|!=)\s*\d+(?:\.\d+)*(?:\.\*)?)*", requires.strip()):
+        return None
+    match = re.match(r">=\s*3\.(\d+)", requires.strip())
     return int(match.group(1)) if match else None
 
 
@@ -144,7 +147,7 @@ def audit(root: Path) -> dict:
                 if not protected and own_refs == 0:
                     dead.append({
                         "file": rel, "line": node.lineno, "symbol": name,
-                        "confidence": "high" if name.startswith("_") else "medium",
+                        "confidence": "candidate-only",
                     })
             if isinstance(node, ast.ClassDef):
                 methods = [m for m in node.body if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef))]
@@ -153,7 +156,7 @@ def audit(root: Path) -> dict:
                         and not non_init[0].name.startswith("_") and not in_tests):
                     single_method.append({
                         "file": rel, "line": node.lineno, "class": node.name, "method": non_init[0].name,
-                        "suggestion": "Flatten this class into a module-level pure function.",
+                        "suggestion": "Review state, public API and callers before considering flattening.",
                     })
                 if (not node.bases and not node.decorator_list and methods
                         and {m.name for m in methods} <= {"__init__", "__repr__", "__eq__"}):
@@ -170,7 +173,7 @@ def audit(root: Path) -> dict:
                     if params and params == passed and len(call.args) == len(params) and not call.keywords \
                             and refs.get(node.name, 0) <= 1 and not in_tests and not node.decorator_list:
                         wrappers.append({"file": rel, "line": node.lineno, "function": node.name,
-                                         "suggestion": "Inline this pass-through function."})
+                                         "suggestion": "Review public API, semantics and callers before considering inlining."})
                 length = (node.end_lineno or node.lineno) - node.lineno + 1
                 if length >= MIN_CLONE_LINES and not in_tests:
                     clones[canonical_hash(node)].append({"file": rel, "line": node.lineno, "function": node.name})
@@ -204,15 +207,17 @@ def audit(root: Path) -> dict:
                     candidates.append({"file": rel, "line": node.lineno, "module": n})
     if minor is not None and minor >= 15:
         pep810 = {"allowed": True, "strategy": "lazy import for subcommand-only heavy modules",
-                  "test_note": "also run tests with PYTHONLAZYIMPORTS=none", "candidates": candidates}
+                  "test_note": "also run tests with PYTHON_LAZY_IMPORTS=none", "candidates": candidates}
     else:
         pep810 = {"allowed": False,
                   "strategy": "never emit PEP 810 syntax; use function-local imports or if TYPE_CHECKING:",
                   "candidates": candidates}
     pep810["requires_python"] = requires
+    pep810["evidence_boundary"] = "Version gate only; verify supported Python versions, startup, import side effects and eager-mode tests before editing."
 
     return {
         "root": root.name,
+        "evidence_boundary": "Static candidates only; dynamic uses, external callers and behavior require review. Parse errors make coverage incomplete.",
         "python_files_scanned": len(trees),
         "net_loc": total_loc,
         "dead_symbols": dead,
@@ -250,7 +255,7 @@ def run_external(root: Path) -> dict:
             except (OSError, subprocess.TimeoutExpired) as exc:
                 results[tool] = {"status": "error", "detail": str(exc)}
                 continue
-            entry = {"status": "ok" if proc.returncode == 0 else "findings", "exit_code": proc.returncode}
+            entry = {"status": {0: "ok", 1: "findings"}.get(proc.returncode, "error"), "exit_code": proc.returncode}
             if tool == "deptry" and deptry_out.is_file():
                 try:
                     entry["output"] = json.loads(deptry_out.read_text(encoding="utf-8"))

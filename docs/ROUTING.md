@@ -7,6 +7,7 @@
 | Host-native delegation, compute-tier routing, host capability, runtime/profile decision, external-effect coordination | `margos` | explicit only |
 | AGENTS.md / skill / prompt / agent-configuration audit against applicable provider and host guidance | `rethinking` | explicit only |
 | Create, audit, port, package, validate, or reconcile Agent Plugins | `agent-plugins-author` | explicit only |
+| Explicit, cross-skill simplification workflow | `repo-sculptor` | explicit only |
 
 ## Precedence
 
