@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _hook_io import emit_and_exit, load_json_state, parse_state_dir, read_hook_input
+from _hook_io import emit_and_exit, event_root, file_digest, load_json_state, parse_state_dir, read_hook_input, state_db
 
 
 def main() -> int:
@@ -14,14 +14,24 @@ def main() -> int:
     if payload.get("continuation_active") is True:
         return emit_and_exit()
 
-    state_dir = parse_state_dir()
-    dirty = load_json_state(state_dir / "dirty_python_files.json", [])
-    if isinstance(dirty, list) and dirty:
+    root = event_root(payload, "Stop")
+    if root is None or payload.get("continuation_active") is not False:
+        return emit_and_exit()
+    state_dir = parse_state_dir(payload, root)
+    if state_dir is None:
+        return emit_and_exit()
+    with state_db(state_dir) as db:
+        dirty = any(
+            completed or before is None or file_digest(Path(path)) != before
+            for path, before, completed in db.execute("SELECT path, before_hash, completed FROM edits")
+        )
+    if dirty:
         return emit_and_exit({
             "decision": "continue",
             "reason": (
-                "Modified Python modules have not been verified yet. "
-                "Run the targeted test/verification command and record passing status before completing the turn."
+                "Modified Python modules have no observed repository-bound passing test run. "
+                f"Run the relevant suite with an absolute repository/test-root path (e.g. python -m pytest \"{root}\"), "
+                "check targeted coverage, and report any remaining limitations. AET cannot establish semantic coverage from hooks."
             ),
         })
 

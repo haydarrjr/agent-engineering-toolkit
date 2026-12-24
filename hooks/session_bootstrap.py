@@ -8,7 +8,7 @@ import tomllib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _hook_io import emit_and_exit, read_hook_input, save_json_state, parse_state_dir
+from _hook_io import emit_and_exit, read_hook_input, save_json_state, parse_state_dir, event_root
 
 MARKER_FILES = (
     ("python", "pyproject.toml"),
@@ -54,12 +54,12 @@ def _instruction_stats(root: Path) -> dict[str, dict[str, int]]:
 
 def main() -> int:
     payload = read_hook_input()
-    state_dir = parse_state_dir()
-    if payload.get("is_subagent") is True:
+    root = event_root(payload, "SessionStart")
+    if root is None:
         return emit_and_exit()
-
-    cwd_raw = payload.get("cwd") or payload.get("workspace")
-    root = Path(cwd_raw).resolve() if isinstance(cwd_raw, str) and cwd_raw.strip() else Path.cwd().resolve()
+    state_dir = parse_state_dir(payload, root)
+    if state_dir is None:
+        return emit_and_exit()
 
     languages: list[str] = []
     manifests: list[str] = []
@@ -88,7 +88,7 @@ def main() -> int:
     ]
     if suggestions:
         return emit_and_exit({
-            "additionalContext": (
+            "additional_context": (
                 "AET SessionStart notice: Oversized instruction file(s) detected: "
                 + ", ".join(suggestions)
                 + ". Consider running $rethinking --tailor to compact Tier 1 instructions."

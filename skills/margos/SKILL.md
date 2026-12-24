@@ -51,6 +51,6 @@ optional operation IDs, then bind readback/proof receipts into the ledger.
 
 ## MARGOS 1.3 observation discipline
 
-Before delegating, run [ast_prescout.py](scripts/ast_prescout.py) for a zero-token module, signature, import-graph and test map. Record a Sense-Before-Act receipt that satisfies [the schema](references/sense-before-act-schema.json): sensor roll call, conflict receipt, gap map, cross-source dedup and isolation decision. The Context Governor does not start the worker while a field is missing.
+Before delegating, run [ast_prescout.py](scripts/ast_prescout.py) for an offline AST module and signature map, static import candidates and test filename hints. Reading its output still consumes context. Record a Sense-Before-Act receipt that satisfies [the schema](references/sense-before-act-schema.json): sensor roll call, conflict receipt, gap map, cross-source dedup and isolation decision. The orchestrator must check required receipt fields and resolve material gaps before dispatch; the schema is not host-enforced by itself.
 
-Isolation Gate: with three or fewer affected files and no independent parallel subsystem, keep `delegate_to_subagent` false. A delegated worker edits only `allowed_write_paths` and has no web tools.
+Isolation Gate: with three or fewer affected files and no independent parallel subsystem, keep `delegate_to_subagent` false. A delegated worker edits only `allowed_write_paths` Restrict its tools using native host capabilities when available and verify that restriction; a prompt alone is not a permissions boundary.

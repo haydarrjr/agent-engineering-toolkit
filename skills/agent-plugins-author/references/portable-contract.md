@@ -1,6 +1,6 @@
 # Portable contract
 
-AET 2.0 uses Agent Plugins 1.1.0: a root hooks.json may carry placeholders only in args, never in command. Earlier packages used the published 1.0.0 root plugin.json and immediate skills/<name>/SKILL.md directories. The schema is closed; keep native fields, hooks and client configuration out of portable metadata. Optional portable MCP belongs in root mcp.json when intentionally included and must match the manifest schema version.
+Choose the host before the schema. AET’s Marketplace root is a skills-first Agent Plugins 1.0.0 source, without automatic hooks or MCP. A separate opt-in Agent Plugins 1.1.0 archive adds root hooks.json and a local stdio mcp.json. Keep each profile’s component schemas and discovery paths consistent; do not put a 1.1 manifest into a 1.0 host.
 
 Follow Agent Skills constraints (name matches directory, 1-64 lowercase alphanumeric/hyphen characters without consecutive hyphens; nonempty description at most 1024 characters). Additional host-specific frontmatter must be generated for that host rather than pollute portable authority. Local style budgets are warnings. Use a real YAML parser when arbitrary YAML is in scope; a limited offline scanner cannot prove arbitrary YAML conformance.
 

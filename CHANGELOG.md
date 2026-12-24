@@ -2,6 +2,13 @@
 
 All notable project changes are documented here.
 
+## [2.0.1] - 2026-12-24
+
+- Restore the 1.0.0 Marketplace source; publish an opt-in 1.1.0 local runtime ZIP with the same six skills. Build, validate and checksum both from the same reviewed revision.
+- Repair hook wire/input handling and session isolation, and serve the beta MCP Skills discovery, inventory and byte-integrity contracts; legacy MCP exposes resources only.
+- Make ReThinking tailoring a reviewable proposal rather than overwriting policy; tighten explicit routing, Python-version and minimization evidence.
+- Refresh pinned published upstream sources and the host matrix. Source and package verification do not claim live marketplace installation, model routing or universal hook enforcement.
+
 ## [2.0.0] - 2026-12-24
 
 - Added `scripts/aet_core.py`, a zero-dependency core (frontmatter parser, Agent Plugins 1.1.0 schema validator, skill token budgets). Legacy validators are thin wrappers.

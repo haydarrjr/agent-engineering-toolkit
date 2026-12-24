@@ -1,6 +1,6 @@
 # GitHub Copilot and VS Code
 
-Use the [VS Code reference](https://code.visualstudio.com/docs/agents/reference/agent-plugin-reference) and [Copilot CLI reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference) separately. As observed 2026-11-28, VS Code documents Agent Plugins 1.0; Copilot CLI recognizes 1.0.0 and 1.1.0. The 1.1.0 upstream remains a working draft; support in CLI is not universal production adoption.
+Use the [VS Code reference](https://code.visualstudio.com/docs/agents/reference/agent-plugin-reference) and [Copilot CLI reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference) separately. As observed 2026-11-28, VS Code documents Agent Plugins 1.0; Copilot CLI recognizes 1.0.0 and 1.1.0. Upstream 1.1.0 is now published; client-specific support does not imply universal adoption.
 
 Keep the portable root manifest at 1.0.0, skills/ and optional MCP canonical; client-specific agents/hooks/rules belong under com.github.copilot and its extension namespace. Keep .github/plugin/marketplace.json strict. Never add placeholder client components or model pins merely for compatibility. Existing bounded MARGOS agents use host-owned auto selection.
 

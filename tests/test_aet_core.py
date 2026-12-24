@@ -69,7 +69,7 @@ class RepositoryTests(unittest.TestCase):
     def test_repository_validates(self):
         errors, version = aet_core.validate_repository(ROOT)
         self.assertEqual(errors, [])
-        self.assertEqual(version, "2.0.0")
+        self.assertEqual(version, "2.0.1")
 
     def test_wrapper_cli(self):
         result = subprocess.run([sys.executable, str(ROOT / "scripts/validate_repository.py")],
@@ -81,8 +81,18 @@ class RepositoryTests(unittest.TestCase):
         errors, _, unknown = aet_core.SkillDesignValidator.validate(ROOT)
         self.assertEqual((errors, unknown), ([], []))
 
+    def test_marketplace_listing_icon_and_prompts(self):
+        import xml.etree.ElementTree as ET
+        plugin = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
+        interface = plugin["extensions"]["com.openai"]["interface"]
+        self.assertLessEqual(len(interface["shortDescription"]), 30)
+        self.assertTrue(all(len(p) <= 128 for p in interface["defaultPrompt"]))
+        for key in ("composerIcon", "logo"):
+            svg = ET.parse(ROOT / interface[key]).getroot()
+            self.assertEqual(svg.get("viewBox"), "0 0 96 96")
+
     def test_mcp_manifest(self):
-        data = json.loads((ROOT / "mcp.json").read_text(encoding="utf-8"))
+        data = json.loads((ROOT / "profiles/portable-1.1/mcp.json").read_text(encoding="utf-8"))
         self.assertEqual(PluginSchemaValidator.mcp_errors(ROOT, data), [])
 
 

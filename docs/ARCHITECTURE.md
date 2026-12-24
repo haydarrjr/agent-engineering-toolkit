@@ -11,6 +11,9 @@ The root `plugin.json` and `skills/` tree are the portable source of truth. Dist
 - MARGOS: explicit coordination and effect-boundary advisor.
 - ReThinking: explicit provider-neutral instruction audit/repair and evaluation workflow.
 - Agent Plugins Author: explicit plugin authoring/portability workflow.
+- Repo Sculptor: explicit simplification coordinator; yields a reviewable plan rather than implicit deletion.
+
+The Marketplace profile is skills-first (Agent Plugins 1.0.0). A separate 1.1.0 archive includes native hooks and an optional local Skills MCP endpoint; see [the host acceptance matrix](V2_PROFILE_AUDIT.md).
 
 Only one engineering skill should normally own an implementation task. Explicit skills may advise a distinct requested concern but should not silently become background ceremony.
 

@@ -39,15 +39,16 @@ class TailorTests(unittest.TestCase):
 
     def test_tailor_compiles_tiers(self):
         result = tailor(self.root)
-        agents = (self.root / "AGENTS.md").read_text(encoding="utf-8")
+        agents = (self.root / ".aet-tailoring/AGENTS.proposed.md").read_text(encoding="utf-8")
         self.assertLessEqual(len(agents.splitlines()), 100)
         self.assertIn("## Safe Autonomy", agents)
         self.assertIn("## Stop / Escalation Boundary", agents)
-        self.assertIn("docs/agents/testing.md", agents)
-        self.assertTrue((self.root / ".agents/skills/release-process/SKILL.md").is_file())
-        conventions = (self.root / "docs/agents/conventions.md").read_text(encoding="utf-8")
-        self.assertNotIn("read all docs", conventions)
-        self.assertEqual(result["status"], "TAILORED")
+        self.assertIn("Testing (AGENTS.md)", agents)
+        self.assertEqual((self.root / "AGENTS.md").read_text(encoding="utf-8"), BLOATED)
+        self.assertIn("read all docs", "".join(
+            p.read_text(encoding="utf-8") for p in (self.root / ".aet-tailoring/guides").glob("*.md")))
+        self.assertEqual(result["status"], "PROPOSAL_WRITTEN")
+        self.assertEqual(tailor(self.root), result)
         json.dumps(result)
 
 

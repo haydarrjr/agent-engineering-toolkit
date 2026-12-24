@@ -2,7 +2,7 @@
 """PreToolUse hook: block destructive shell commands and snapshot pre-edit Python metrics."""
 from __future__ import annotations
 
-import ast
+import json
 import re
 import sys
 from pathlib import Path
@@ -11,13 +11,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _hook_io import (
     analyze_python_source,
     emit_and_exit,
+    event_root,
     extract_command,
-    extract_target_path,
-    file_key,
-    load_json_state,
+    file_digest,
     parse_state_dir,
+    python_paths,
     read_hook_input,
-    save_json_state,
+    state_db,
+    tool_id,
+    verification_candidate,
 )
 
 DESTRUCTIVE_PATTERNS = (
@@ -30,51 +32,49 @@ DESTRUCTIVE_PATTERNS = (
 
 def main() -> int:
     payload = read_hook_input()
-    state_dir = parse_state_dir()
-    profile = payload.get("tool_profile", "")
+    root = event_root(payload, "PreToolUse")
+    call_id = tool_id(payload)
+    if root is None or call_id is None:
+        return emit_and_exit()
+    command = extract_command(payload)
+    # Advisory guard for recognized command patterns; not a sandbox.
+    for pattern in DESTRUCTIVE_PATTERNS:
+        if command and pattern.search(command):
+            return emit_and_exit({
+                "decision": "deny",
+                "reason": (
+                    "Destructive command blocked by AET PreToolUse guard. "
+                    "Announce intent and use targeted safe alternatives."
+                ),
+            })
 
-    if profile == "shell":
-        command = extract_command(payload)
-        for pattern in DESTRUCTIVE_PATTERNS:
-            if pattern.search(command):
-                return emit_and_exit({
-                    "decision": "deny",
-                    "reason": (
-                        "Destructive command blocked by AET PreToolUse guard. "
-                        "Announce intent and use targeted safe alternatives."
-                    ),
-                })
+    state_dir = parse_state_dir(payload, root)
+    if state_dir is None:
+        return emit_and_exit()
+    if command and verification_candidate(command, root):
+        with state_db(state_dir) as db:
+            snapshot = [
+                [edit_id, path, digest]
+                for edit_id, path in db.execute("SELECT call_id, path FROM edits WHERE completed = 1")
+                if (digest := file_digest(Path(path))) is not None
+            ]
+            db.execute("INSERT OR REPLACE INTO checks VALUES (?, ?, ?)", (call_id, command, json.dumps(snapshot)))
         return emit_and_exit()
 
-    if profile == "file.modify":
-        target = extract_target_path(payload)
-        if target is None or target.suffix.lower() != ".py":
-            return emit_and_exit()
-        resolved = target.resolve()
-        dirty_path = state_dir / "dirty_python_files.json"
-        dirty = load_json_state(dirty_path, [])
-        if not isinstance(dirty, list):
-            dirty = []
-        norm = str(resolved)
-        if norm not in dirty:
-            dirty.append(norm)
-            save_json_state(dirty_path, dirty)
-
-        if resolved.is_file():
-            try:
-                source = resolved.read_text(encoding="utf-8")
-                metrics = analyze_python_source(source)
-                metrics["path"] = norm
-                all_metrics_path = state_dir / "pre_edit_metrics.json"
-                all_metrics = load_json_state(all_metrics_path, {})
-                if not isinstance(all_metrics, dict):
-                    all_metrics = {}
-                all_metrics[file_key(resolved)] = metrics
-                save_json_state(all_metrics_path, all_metrics)
-            except (OSError, SyntaxError, UnicodeDecodeError):
-                pass
-        return emit_and_exit()
-
+    targets = python_paths(payload, root)
+    if targets:
+        with state_db(state_dir) as db:
+            for target in targets:
+                digest = file_digest(target)
+                metrics = {}
+                try:
+                    metrics = analyze_python_source(target.read_text(encoding="utf-8"))
+                except (OSError, SyntaxError, UnicodeDecodeError):
+                    pass
+                db.execute(
+                    "INSERT OR IGNORE INTO edits (call_id, path, before_hash, metrics) VALUES (?, ?, ?, ?)",
+                    (call_id, str(target), digest, json.dumps(metrics)),
+                )
     return emit_and_exit()
 
 

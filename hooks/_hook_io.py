@@ -7,6 +7,10 @@ import ast
 import hashlib
 import json
 import sys
+import os
+import sqlite3
+import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -26,16 +30,117 @@ def emit_and_exit(payload: dict[str, Any] | None = None) -> int:
     return 0
 
 
-def parse_state_dir(argv: list[str] | None = None) -> Path:
+def event_root(payload: dict[str, Any], event: str) -> Path | None:
+    """Agent Plugins 1.1 common input; host cwd is NOT handler process cwd."""
+    cwd = payload.get("cwd")
+    session = payload.get("session_id")
+    if payload.get("hook_event_name") != event or not isinstance(session, str) or not isinstance(cwd, str):
+        return None
+    root = Path(cwd)
+    return root.resolve() if root.is_absolute() and root.is_dir() and session else None
+
+
+def parse_state_dir(payload: dict[str, Any], root: Path, argv: list[str] | None = None) -> Path | None:
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument("--state-dir", default="")
+    parser.add_argument("--state-dir", default=os.environ.get("PLUGIN_DATA", ""))
     ns, _ = parser.parse_known_args(argv)
-    if ns.state_dir:
-        path = Path(ns.state_dir)
-    else:
-        path = Path.cwd() / ".aet_state"
+    if not ns.state_dir or not Path(ns.state_dir).is_absolute():
+        return None
+    identity = json.dumps([payload["session_id"], str(root)], ensure_ascii=False)
+    path = Path(ns.state_dir) / hashlib.sha256(identity.encode("utf-8")).hexdigest()
     path.mkdir(parents=True, exist_ok=True)
     return path
+
+
+@contextmanager
+def state_db(state_dir: Path):
+    """Coordinate independently launched hook processes and overlapping tool calls."""
+    with sqlite3.connect(state_dir / "verification.sqlite3", timeout=10) as db:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute("""CREATE TABLE IF NOT EXISTS edits (
+            call_id TEXT NOT NULL, path TEXT NOT NULL, before_hash TEXT,
+            metrics TEXT, completed_hash TEXT, completed INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (call_id, path))""")
+        db.execute("""CREATE TABLE IF NOT EXISTS checks (
+            call_id TEXT PRIMARY KEY, command TEXT NOT NULL, edits TEXT NOT NULL)""")
+        yield db
+
+
+def file_digest(path: Path) -> str | None:
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except FileNotFoundError:
+        return "missing"
+    except OSError:
+        return None
+
+
+def profile_data(payload: dict[str, Any], name: str) -> dict[str, Any] | None:
+    profile = payload.get("tool_profile")
+    if isinstance(profile, dict) and profile.get("name") == name and isinstance(profile.get("input"), dict):
+        return profile
+    return None
+
+
+def tool_id(payload: dict[str, Any]) -> str | None:
+    value = payload.get("tool_use_id")
+    return value if isinstance(value, str) and value else None
+
+
+def python_paths(payload: dict[str, Any], root: Path) -> list[Path]:
+    profile = profile_data(payload, "file.modify")
+    operations = profile["input"].get("operations") if profile else None
+    if not isinstance(operations, list):
+        return []
+    paths = set()
+    for op in operations:
+        if not isinstance(op, dict):
+            continue
+        kind = op.get("kind")
+        keys = ("from", "to") if kind == "move" else ("path",) if kind in ("edit", "write", "delete") else ()
+        for key in keys:
+            value = op.get(key)
+            if not isinstance(value, str):
+                continue
+            path = Path(value)
+            if path.is_absolute() and path.suffix.lower() in (".py", ".pyi"):
+                resolved = path.resolve()
+                if resolved.is_relative_to(root):
+                    paths.add(resolved)
+    return sorted(paths)
+
+
+def extract_command(payload: dict[str, Any]) -> str:
+    profile = profile_data(payload, "shell")
+    command = profile["input"].get("command") if profile else None
+    return command if isinstance(command, str) else ""
+
+
+def verification_candidate(command: str, root: Path) -> bool:
+    """Recognize a narrow, explicit repository test invocation.
+
+    Shell projections do not carry cwd or tool environment. Never use a bare
+    test command, lint alone, or compound shell command as repository evidence.
+    This is an observed test invocation, not proof of semantic coverage.
+    """
+    import shlex
+
+    try:
+        if any(char in command for char in ";|&<>\n\r`$"):
+            return False
+        args = shlex.split(command)
+    except ValueError:
+        return False
+    prefixes = (
+        ["pytest"], ["python", "-m", "pytest"], ["python3", "-m", "pytest"],
+        ["python", "-m", "unittest", "discover", "-s"],
+        ["python3", "-m", "unittest", "discover", "-s"],
+    )
+    for prefix in prefixes:
+        if args[:len(prefix)] == prefix and len(args) == len(prefix) + 1:
+            target = Path(args[-1])
+            return target.is_absolute() and target.resolve() in (root, root / "tests")
+    return False
 
 
 def load_json_state(path: Path, default: Any) -> Any:
@@ -49,11 +154,13 @@ def load_json_state(path: Path, default: Any) -> Any:
 
 def save_json_state(path: Path, data: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-
-
-def file_key(path: Path) -> str:
-    return hashlib.sha256(str(path.resolve()).encode("utf-8")).hexdigest()[:16]
+    fd, temporary = tempfile.mkstemp(dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+        os.replace(temporary, path)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
 
 
 def cyclomatic_complexity(node: ast.AST) -> int:
@@ -148,23 +255,3 @@ def analyze_python_source(source: str) -> dict[str, Any]:
         "complex_functions": complex_fns,
         "single_method_classes": single_method_wrapper_classes(tree),
     }
-
-
-def extract_target_path(payload: dict[str, Any]) -> Path | None:
-    tool_input = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
-    for source in (payload, tool_input):
-        for key in ("path", "file_path", "target_file", "Path", "TargetFile"):
-            val = source.get(key)
-            if isinstance(val, str) and val.strip():
-                return Path(val)
-    return None
-
-
-def extract_command(payload: dict[str, Any]) -> str:
-    tool_input = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
-    for source in (payload, tool_input):
-        for key in ("command", "CommandLine", "cmd"):
-            val = source.get(key)
-            if isinstance(val, str) and val.strip():
-                return val
-    return ""
